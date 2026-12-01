@@ -218,3 +218,62 @@ body.crate-on .player { border-radius: 26px; }
 /* Menus sit over album art, so their glass is nearly opaque to keep the list readable */
 .menu, .pick-list { background: rgb(44 44 46 / .94); }
 @media (prefers-color-scheme: light) { .menu, .pick-list { background: rgb(255 255 255 / .94); } }
+
+/* ---------- Listen: measure BPM and key with the mic (listen.js). A Konsta sheet: floating card, capsule buttons ---------- */
+.row-acts { display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.listen-btn { color: var(--accent); }
+.row-acts .listen-btn { width: 28px; padding: 0; }
+.row-acts .listen-btn svg { width: 17px; height: 17px; }
+.listen-rec { display: flex; width: fit-content; margin: 4px 0 14px; padding: 8px 16px; min-height: 40px; background: var(--accent-soft); font-size: 15px; font-weight: 600; }
+.listen-rec svg { width: 18px; height: 18px; }
+.toast { z-index: 70; }
+
+.ls { position: fixed; inset: 0; z-index: 55; display: grid; place-items: center; padding: 16px; }
+.ls-back { position: absolute; inset: 0; background: rgb(0 0 0 / .45); opacity: 0; transition: opacity .25s; }
+.ls.in .ls-back { opacity: 1; }
+.ls-card {
+  position: relative; width: min(420px, 100%); max-height: calc(100vh - 32px); overflow: auto;
+  background: var(--panel); border-radius: 32px; padding: 14px 18px 20px; box-shadow: 0 20px 60px rgb(0 0 0 / .4);
+  display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
+  opacity: 0; transform: translateY(24px) scale(.98); transition: opacity .25s, transform .3s cubic-bezier(.32, .72, 0, 1);
+}
+.ls.in .ls-card { opacity: 1; transform: none; }
+.ls-head { width: 100%; display: flex; align-items: center; gap: 6px; padding-right: 64px; position: relative; }
+.ls-track { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ls-track b { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-track span, .ls-track small { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-nav { width: 34px; height: 34px; padding: 0; flex: none; }
+.ls-nav:disabled { opacity: .3; cursor: default; }
+.ls-x, .ls-x:hover { position: absolute; right: -6px; top: -2px; background: none; font-weight: 600; font-size: 17px; }
+
+.ls-mic { position: relative; width: 104px; height: 104px; padding: 0; margin: 10px 0 2px; background: var(--accent); color: var(--accent-ink); border-radius: 50%; }
+.ls-mic:hover { background: var(--accent); opacity: .9; }
+.ls-mic svg { width: 44px; height: 44px; position: relative; }
+.ls-ring, .ls-ring2 { position: absolute; inset: 0; border-radius: 50%; background: var(--accent); opacity: 0; pointer-events: none; }
+.ls.live .ls-mic { background: var(--bad); }
+.ls.live .ls-ring { opacity: .25; background: var(--bad); transition: transform .08s linear; }
+.ls.live .ls-ring2 { background: var(--bad); animation: ls-pulse 1.6s ease-out infinite; }
+@keyframes ls-pulse { from { opacity: .35; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
+@media (prefers-reduced-motion: reduce) { .ls.live .ls-ring2 { animation: none; } }
+.ls-msg { margin: 0; min-height: 2.8em; color: var(--muted); font-size: 14px; max-width: 320px; }
+
+.ls-res { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ls-tile { background: var(--fill); border-radius: var(--r-item, 20px); padding: 12px 12px 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.ls-tile > small { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.ls-v { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; white-space: nowrap; }
+.ls-tile[data-f="key"] .ls-v { font-size: 22px; line-height: 1.36; }
+.ls-sure { font-size: 12px; font-weight: 600; min-height: 1.4em; color: var(--muted); }
+.ls-sure[data-s="steady"] { color: var(--good); }
+.ls-sure[data-s="likely"] { color: var(--ok); }
+.ls-oct { display: inline-flex; gap: 4px; margin: 2px 0 4px; }
+.ls-oct button { min-height: 26px; padding: 2px 10px; font-size: 13px; }
+.ls-tile .switch { margin: 6px 0 0; flex-direction: column; gap: 6px; font-size: 12px; }
+.ls-tile .switch small { line-height: 1.25; }
+.ls-tile.has .ls-was { color: var(--faint); }
+.ls-save { width: 100%; min-height: 50px; font-size: 17px; margin-top: 2px; }
+.ls-save:disabled { opacity: .35; cursor: default; }
+
+@media (max-width: 720px) {
+  .ls { place-items: end stretch; padding: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .ls-card { width: auto; max-height: calc(100vh - 24px); }
+}

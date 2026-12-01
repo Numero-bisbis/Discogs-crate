@@ -36,12 +36,15 @@
 
   function eff(t) {
     const o = user.overrides[t.k] || {};
+    // hb / hk mark a BPM / key that Listen mode measured from the record, rather than one you typed.
+    const typed = (o.bpm && !o.hb) || (o.cam && !o.hk);
     return {
       bpm: o.bpm ?? t.bpm ?? null,
       key: o.key ?? t.key ?? null,
       cam: o.cam ?? t.cam ?? null,
-      edited: !!(o.bpm || o.cam),
-      src: o.bpm || o.cam ? 'manual' : t.src || 'pending',
+      edited: !!typed,
+      heard: !!((o.bpm && o.hb) || (o.cam && o.hk)),
+      src: typed ? 'manual' : o.bpm || o.cam ? 'listen' : t.src || 'pending',
     };
   }
 
@@ -50,6 +53,7 @@
     acousticbrainz: ['DB', 'From the AcousticBrainz music database (full-track analysis)'],
     'deezer-preview': ['est.', 'Estimated from a 30-second preview; check by ear'],
     manual: ['you', 'Your own edit'],
+    listen: ['mic', 'Measured with Listen from your record playing; type over it to fix'],
     none: ['none', 'Looked up, nothing found: add it by hand'],
     pending: ['…', 'Not looked up yet; it will be within a day'],
   };
@@ -1644,8 +1648,9 @@
         <td class="num">${fmtDur(t.dur)}</td>
         <td class="num"><input class="bpm-in" value="${e.bpm ?? ''}" placeholder="BPM" inputmode="numeric"></td>
         <td><input class="key-in" value="${e.cam ?? ''}" placeholder="Key" title="${esc(e.key || 'Type 8A, Am, F#m…')}"></td><td>${srcTag(e)}</td>
-        <td><button class="small add" title="Add to ${esc(mix ? mix.name : 'a new mix')}" aria-label="Add to mix">${ADD_SVG}<span class="al">Mix</span></button></td></tr>`;
+        <td><div class="row-acts">${listenBtn(t, e)}<button class="small add" title="Add to ${esc(mix ? mix.name : 'a new mix')}" aria-label="Add to mix">${ADD_SVG}<span class="al">Mix</span></button></div></td></tr>`;
     }).join('');
+    const missing = r.tracks.filter((t) => listenWanted(eff(t)));
     $('#drawer-body').innerHTML = `
       ${r.cover ? `<div class="rec-bg" style="background-image:url('${esc(r.cover)}')"></div>` : ''}
       <div class="rec-head">${r.cover ? `<img src="${esc(r.cover)}" alt="">` : '<div class="nocover rec-nocover"></div>'}<div>
@@ -1655,8 +1660,9 @@
         <p class="tags">${[...r.genres, ...r.styles].map((g) => `<span>${esc(g)}</span>`).join('')}</p>
         <p><a class="ext" href="${esc(r.url)}" target="_blank" rel="noopener">Open on Discogs ↗</a></p></div></div>
       ${window.CrateValue ? window.CrateValue.recordHtml(r) : ''}
+      ${missing.length && window.CrateListen ? window.CrateListen.button(missing[0].k, listenLabel(missing.length)).replace('listen-btn', 'listen-btn listen-rec') : ''}
       <div class="table-wrap"><table class="tl"><thead><tr><th>Pos</th><th>Track</th><th>Time</th><th>BPM</th><th>Key</th><th title="Where the BPM and key came from. Tap a tag to see what it means.">Source</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="7">No tracklist yet.</td></tr>'}</tbody></table></div>
-      <p class="hint">From: <b>DB</b> = AcousticBrainz database, <b>est.</b> = estimated from a 30-second preview, <b>you</b> = your edit, <b>none</b> = nothing found, <b>…</b> = not looked up yet. Type over any value to fix it.</p>
+      <p class="hint">From: <b>DB</b> = AcousticBrainz database, <b>est.</b> = estimated from a 30-second preview, <b>you</b> = your edit, <b>mic</b> = measured with Listen, <b>none</b> = nothing found, <b>…</b> = not looked up yet. Type over any value to fix it.</p>
       ${r.vids && r.vids.length ? `<h3>More videos <small>from this record's Discogs page</small></h3><div class="vids">${r.vids.map(([id, title]) => `<button class="vid" data-video="${esc(id)}" data-title="${esc(title)}" data-sub="${esc(r.artist + ' · ' + r.title)}">${PLAY_SVG}<span>${esc(title)}</span></button>`).join('')}</div>` : ''}`;
     wireEdits($('#drawer-body'));
     openDrawer(r.title);
@@ -1675,23 +1681,56 @@
     });
   }
 
-  function setOverride(k, { bpm, key }) {
+  function setOverride(k, { bpm, key }, heard = false) {
     const o = { ...(user.overrides[k] || {}) };
     if (bpm !== undefined) {
       const v = parseFloat(String(bpm).replace(',', '.'));
       if (String(bpm).trim() === '') delete o.bpm;
       else if (v > 30 && v < 300) o.bpm = Math.round(v);
       else return false;
+      if (heard) o.hb = 1; else delete o.hb;
     }
     if (key !== undefined) {
       if (String(key).trim() === '') { delete o.cam; delete o.key; }
       else { const p = C.parseKey(key); if (!p) return false; o.cam = p.cam; o.key = p.key; }
+      if (heard) o.hk = 1; else delete o.hk;
     }
+    if (!o.bpm) delete o.hb;
+    if (!o.cam) delete o.hk;
     if (Object.keys(o).length) user.overrides[k] = o; else delete user.overrides[k];
     saveUser();
     toast('Saved');
+    refreshRows(k);
     return true;
   }
+
+  // Listen mode saves a measured BPM and/or Camelot key.
+  function setHeard(k, { bpm, cam }) {
+    if (bpm == null && cam == null) return false;
+    return setOverride(k, { ...(bpm != null ? { bpm } : {}), ...(cam != null ? { key: cam } : {}) }, true);
+  }
+  // Redraw a track's BPM, key, source tag and Listen button wherever it shows, after a save.
+  function refreshRows(k) {
+    const t = byKey.get(k), e = eff(t);
+    $$(`tr[data-k="${CSS.escape(k)}"]`).forEach((tr) => {
+      const b = $('.bpm-in', tr), c = $('.key-in', tr);
+      if (b) { b.value = e.bpm ?? ''; b.classList.toggle('edited', e.edited); }
+      if (c) { c.value = e.cam ?? ''; c.title = e.key || 'Type 8A, Am, F#m…'; c.classList.toggle('edited', e.edited); }
+      $$('.src', tr).forEach((s) => (s.outerHTML = srcTag(e)));
+      const l = $('.listen-btn', tr);
+      if (l && !listenWanted(e)) l.hidden = true;
+      if (l && listenWanted(e)) l.hidden = false;
+    });
+    const rb = $('#drawer-body .listen-rec');
+    if (rb) {
+      const left = t.r.tracks.filter((x) => listenWanted(eff(x)));
+      rb.hidden = !left.length;
+      if (left.length) { rb.dataset.listen = left[0].k; $('span', rb).textContent = listenLabel(left.length); }
+    }
+  }
+  const listenWanted = (e) => !e.bpm || !e.cam;
+  const listenBtn = (t, e) => (window.CrateListen && listenWanted(e) ? window.CrateListen.button(t.k) : '');
+  const listenLabel = (n) => `Listen for BPM and key · ${n} missing`;
 
   // ----- Tracks -----
   const tf = store.get('tf', { sort: 'artist', dir: 1 });
@@ -1708,6 +1747,7 @@
     if (tf.has === 'bpm' && !e.bpm) return false;
     if (tf.has === 'missing' && e.bpm && e.cam) return false;
     if (tf.has === 'edited' && !e.edited) return false;
+    if (tf.has === 'heard' && !e.heard) return false;
     if (tf.has === 'notfound' && e.src !== 'none') return false;
     if (tf.has === 'pending' && e.src !== 'pending') return false;
     if (tf.has === 'est' && e.src !== 'deezer-preview') return false;
@@ -1733,7 +1773,7 @@
       `<label class="f bpm"><span class="range${tf.bpmMin || tf.bpmMax ? ' set' : ''}"><b>BPM</b><input data-f="bpmMin" value="${esc(tf.bpmMin || '')}" placeholder="min" inputmode="numeric" aria-label="Lowest BPM"><i>–</i><input data-f="bpmMax" value="${esc(tf.bpmMax || '')}" placeholder="max" inputmode="numeric" aria-label="Highest BPM"></span></label>` +
       select('cam', 'Key', allCams.map(([c]) => [c, null]), tf.cam, 'Any') +
       select('compat', 'Mixes with', allCams.map(([c]) => [c, null]), tf.compat, 'Any') +
-      `<label class="f"><span>Status</span><select data-f="has">${[['', 'All tracks'], ['bpm', 'With BPM'], ['missing', 'Missing BPM/key'], ['notfound', 'Not found'], ['pending', 'Not looked up yet'], ['est', 'Estimated (check by ear)'], ['edited', 'My edits']]
+      `<label class="f"><span>Status</span><select data-f="has">${[['', 'All tracks'], ['bpm', 'With BPM'], ['missing', 'Missing BPM/key'], ['notfound', 'Not found'], ['pending', 'Not looked up yet'], ['est', 'Estimated (check by ear)'], ['heard', 'Measured with Listen'], ['edited', 'My edits']]
         .map(([v, n]) => `<option value="${v}"${(tf.has || '') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` +
       `<span class="count">${list.length} tracks</span>` + viewSwitch();
     trackRecs = [...new Set(list.map((t) => t.r))];
@@ -1751,7 +1791,7 @@
           <td class="num"><input class="bpm-in${e.edited ? ' edited' : ''}" value="${e.bpm ?? ''}" inputmode="numeric"></td>
           <td><input class="key-in${e.edited ? ' edited' : ''}" value="${e.cam ?? ''}" title="${esc(e.key || 'Type 8A, Am, F#m…')}"></td><td>${srcTag(e)}</td>
           <td class="num">${fmtDur(t.dur)}</td><td class="num">${t.r.year || ''}</td><td>${esc(t.r.labels[0]?.name || '')}</td>
-          <td><button class="small add" title="Add to ${esc(mix ? mix.name : 'a new mix')}" aria-label="Add to mix">${ADD_SVG}</button></td></tr>`;
+          <td><div class="row-acts">${listenBtn(t, e)}<button class="small add" title="Add to ${esc(mix ? mix.name : 'a new mix')}" aria-label="Add to mix">${ADD_SVG}</button></div></td></tr>`;
       }).join('')}</tbody>`;
     $$('#track-table th[data-s]').forEach((th) => (th.onclick = () => { tf.dir = tf.sort === th.dataset.s ? -tf.dir : 1; tf.sort = th.dataset.s; store.set('tf', tf); renderTracks(); }));
     $$('#track-table a.rec').forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); openRecord(byKey.get(a.closest('tr').dataset.k).r); }));
@@ -2679,6 +2719,7 @@
     view: () => view, busy: () => $('#drawer').classList.contains('open') || !$('#crate').hidden,
     stopPlayer: () => { if (playing) closePlayer(); },
     releases: () => DATA.releases, openRecord: (r) => r && openRecord(r),
+    raw: (k) => byKey.get(k), eff: (k) => eff(byKey.get(k)), heard: (k, v) => setHeard(k, v), srcName: (s) => (SRC[s] || SRC.pending)[0],
     pitchRange: () => settings.pitchRange || 8, cover: (r) => coverUrl(r), relation: (a, b) => C.camRelation(a, b), norm, esc, toast,
   };
   const DECKS_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="4.5"/><circle cx="17" cy="12" r="4.5"/><circle cx="7" cy="12" r=".6" fill="currentColor"/><circle cx="17" cy="12" r=".6" fill="currentColor"/></svg>';
