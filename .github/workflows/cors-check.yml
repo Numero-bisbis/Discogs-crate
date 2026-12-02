@@ -1,0 +1,30 @@
+name: Discogs CORS check (temporary)
+on:
+  push:
+    branches: [claude/project-thread-ekycgf]
+    paths: [".github/workflows/cors-check.yml"]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          T: ${{ secrets.DISCOGS_TOKEN }}
+        run: |
+          O='Origin: https://numero-bisbis.github.io'
+          UA='User-Agent: CrateCheck/1.0'
+          for M in GET POST PUT DELETE; do
+            echo "== preflight $M"
+            curl -sS -o /dev/null -D - -X OPTIONS -H "$O" -H "$UA" -H "Access-Control-Request-Method: $M" -H "Access-Control-Request-Headers: authorization,content-type" https://api.discogs.com/database/search | grep -i -E '^HTTP|access-control' || true
+          done
+          echo "== identity"
+          curl -sS -D /tmp/h -H "$O" -H "$UA" -H "Authorization: Discogs token=$T" https://api.discogs.com/oauth/identity | python3 -c 'import sys,json; d=json.load(sys.stdin); print("username:", d.get("username"), d.get("message",""))'
+          grep -i -E '^HTTP|access-control|x-discogs-ratelimit' /tmp/h
+          echo "== search barcode"
+          curl -sS -D /tmp/h -H "$O" -H "$UA" "https://api.discogs.com/database/search?barcode=5021392254625&per_page=3&token=$T" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d.get("pagination"), [(r.get("title"), r.get("catno"), r.get("id"), r.get("type")) for r in d.get("results",[])], d.get("message",""))'
+          grep -i -E '^HTTP|access-control' /tmp/h
+          echo "== search q"
+          curl -sS "https://api.discogs.com/database/search?q=Daft+Punk+Homework&type=release&per_page=2&token=$T" -H "$UA" | python3 -c 'import sys,json; d=json.load(sys.stdin); r=d["results"][0]; print(json.dumps(r, indent=1)[:2500])'
+          echo "== collection folders (read)"
+          curl -sS "https://api.discogs.com/users/Philippemccc/collection/folders?token=$T" -H "$UA" | python3 -c 'import sys,json; d=json.load(sys.stdin); print([(f["id"], f["name"], f["count"]) for f in d.get("folders",[])])'
