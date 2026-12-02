@@ -1376,6 +1376,9 @@
           <div class="meta"><b>${esc(r.title)}</b><span>${esc(r.artist)}</span><small>${esc([r.labels[0]?.name, r.labels[0]?.catno, r.year].filter(Boolean).join(' · '))}</small></div>
         </button>`).join('')
       : `<p class="empty">${DATA.releases.length ? 'No records match these filters.' : 'No records yet. The first sync fills this in.'}</p>`;
+    // Typed something? Offer the whole Discogs database too, so a record you don't own yet is one tap away.
+    const typed = $('#search').value.trim();
+    if (typed) $('#record-grid').insertAdjacentHTML('beforeend', `<button class="find-more" data-find="${esc(typed)}">${FIND_SVG}<span>Search Discogs for “${esc(typed)}”</span></button>`);
     $$('#record-grid .card').forEach((c) => (c.onclick = () => openRecord(DATA.releases.find((r) => String(r.iid || r.id) === c.dataset.id))));
   }
 
@@ -2364,6 +2367,7 @@
         <div class="row"><button id="refresh" class="primary">Refresh from Discogs now</button><span id="refresh-status" class="sub" aria-live="polite"></span></div>
         ${settings.ghToken ? '' : `<p class="hint">The button asks GitHub to pull your collection, so it needs the GitHub token from <b>Sync edits across devices</b> below.</p>`}
         <p>${withBpm} tracks have a BPM and ${withKey} have a key. ${src.map(([s, c]) => `${esc(s)}: ${c}`).join(' · ')}</p></section>
+      <section class="card-s" id="discogs-card"></section>
       <section class="card-s" id="value-card"><h2>Collection value</h2>
         <p>The Value tab prices every record on the Discogs marketplace during each refresh and saves the collection's value once a day, so you can see it grow or drop over time. Discogs keeps no price history, so the graph starts from the first day Crate saved.</p>
         <p>Without a Discogs token Crate only sees the cheapest copy for sale. For Discogs' own minimum, median and maximum and prices by condition: generate a token at Discogs <b>Settings › Developers</b>, add it to this repository as the secret <code>DISCOGS_TOKEN</code> (<b>Settings › Secrets and variables › Actions</b>), and fill in your <a href="https://www.discogs.com/settings/seller" target="_blank" rel="noopener">seller settings</a> on Discogs once (you don't have to sell anything; Discogs only gives price suggestions to accounts that have them). Prices come in your Discogs currency; set the repository variable <code>DISCOGS_CURRENCY</code> (e.g. USD) to change the one used without a token.</p></section>
@@ -2424,6 +2428,7 @@
       catch (err) { $('#gh-status').textContent = 'Failed: ' + err.message; }
     };
     $('#refresh').onclick = () => startRefresh();
+    if (window.CrateFind) window.CrateFind.settingsCard($('#discogs-card'));
     showRefresh();
   }
 
@@ -2677,6 +2682,9 @@
     window.addEventListener('popstate', () => { if ($('#drawer').classList.contains('open')) hideDrawer(); });
   }
 
+  const FIND_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M10.5 7.5v6M7.5 10.5h6"/></svg>';
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-find]'); if (b && window.CrateFind) window.CrateFind.open(b.dataset.find); });
+
   // ---------- what the Decks view (decks.js) borrows: the Blend audio engine and the collection ----------
   window.CrateApp = {
     ctx: () => blCtx(), load: (k) => blLoad(k), track: (k) => trackObj(k), tracks: () => TRACKS, mix: () => currentMix(),
@@ -2688,6 +2696,8 @@
     saveMix: (keys) => { const m = newMix(); m.tracks = keys.filter((k) => byKey.has(k)); saveUser(); if (view === 'mixes') renderMixes(); return m; },
     stopPlayer: () => { if (playing) closePlayer(); },
     releases: () => DATA.releases, openRecord: (r) => r && openRecord(r),
+    openDrawer: (t) => openDrawer(t), closeDrawer: () => closeDrawer(), setView: (v) => setView(v),
+    username: () => DATA.username || '', canRefresh: () => !!(settings.ghToken && ghRepoName()), refresh: () => startRefresh(),
     pitchRange: () => settings.pitchRange || 8, cover: (r) => coverUrl(r), relation: (a, b) => C.camRelation(a, b), norm, esc, toast,
   };
   const DECKS_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="4.5"/><circle cx="17" cy="12" r="4.5"/><circle cx="7" cy="12" r=".6" fill="currentColor"/><circle cx="17" cy="12" r=".6" fill="currentColor"/></svg>';

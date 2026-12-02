@@ -1001,3 +1001,70 @@ button.vtile:hover { background: var(--panel3); }
 .vlb .vrec ~ .vrec::before { left: 90px; }
 .vlb .vr-v .vchg { font-size: 12px; }
 @media (max-width: 720px) { .vlbs { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Find on Discogs (find.js): search, barcode scan, photo of the sleeve ---------- */
+.search-wrap { display: flex; gap: 8px; align-items: center; }
+.search-wrap #search { flex: 1; min-width: 0; }
+.find-btn { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 40px; padding: 0 14px 0 11px; background: var(--fill); font-weight: 600; color: var(--accent); }
+.find-btn svg, .find-more svg, .fd-ways svg, .fd-acts svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.find-more { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; gap: 8px; margin: 6px 0; background: var(--fill); color: var(--accent); font-weight: 600; max-width: 100%; }
+.find-more span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.empty + .find-more { justify-self: center; }
+.fd { padding: 8px 0 24px; max-width: 760px; margin: 0 auto; }
+.fd-bar { display: flex; gap: 8px; }
+.fd-bar input { flex: 1; min-width: 0; height: 44px; padding: 0 16px; border-radius: 999px; }
+.fd-bar button { height: 44px; padding: 0 18px; }
+.fd-ways { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 6px; }
+.fd-ways > button, .fd-ways > .button { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; cursor: pointer; }
+.fd-toggle { margin-left: auto; color: var(--muted); font-weight: 500 !important; }
+.fd-toggle[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.fd-tips { background: var(--panel); border-radius: 14px; padding: 4px 16px 8px; margin-top: 14px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.fd-tips ul { padding-left: 18px; margin: 4px 0; } .fd-tips li { margin: 6px 0; } .fd-tips b { color: var(--text); }
+.fd-setup { background: var(--panel); border-radius: 14px; padding: 6px 16px 16px; margin-top: 14px; }
+.fd-wait { display: flex; align-items: center; gap: 10px; color: var(--muted); margin: 18px 4px; }
+.fd-spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--fill); border-top-color: var(--accent); animation: fd-spin .8s linear infinite; flex: none; }
+@keyframes fd-spin { to { transform: rotate(360deg); } }
+.fd-err { color: var(--bad); margin: 14px 4px; font-size: 14px; }
+.card-s p.fd-err { color: var(--bad); }
+.fd-note { margin: 10px 4px 0; }
+.fd-out > .sub, #fd-out > .sub { margin: 14px 4px 6px; }
+.fd-read { display: flex; gap: 12px; align-items: flex-start; margin: 14px 0 4px; }
+.fd-read img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; flex: none; }
+.fd-read .sub { margin: 0 0 6px; }
+.fd-lines { display: flex; flex-wrap: wrap; gap: 6px; }
+.fd-line { min-height: 30px; padding: 4px 12px; font-size: 14px; background: var(--fill); color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
+.fd-line.on { background: var(--accent-soft); color: var(--accent); text-decoration: none; }
+.fd-list { list-style: none; padding: 0; margin: 0; }
+.fd-hit { display: flex; gap: 12px; padding: 12px 0; border-bottom: .5px solid var(--sep); }
+.fd-thumb { flex: none; width: 76px; height: 76px; border-radius: 8px; overflow: hidden; background: var(--panel2); }
+.fd-thumb img, .fd-thumb .nocover { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fd-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.fd-info b { font-weight: 600; overflow-wrap: anywhere; }
+.fd-info span { overflow-wrap: anywhere; }
+.fd-info small { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.fd-info .fd-have { color: var(--faint); }
+.fd-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; align-items: center; }
+.fd-acts button { display: inline-flex; align-items: center; gap: 4px; background: var(--fill); font-weight: 600; }
+.fd-acts svg { width: 15px; height: 15px; }
+.fd-acts .fd-col { color: var(--accent); }
+.fd-acts .on { background: var(--accent-soft); color: var(--accent); }
+.fd-acts .fd-want.on svg { fill: currentColor; }
+.fd-acts .armed { background: var(--accent); color: var(--accent-ink); }
+.fd-acts .fd-want.on.armed { background: var(--bad); color: #fff; }
+.fd-acts .busy { opacity: .5; }
+.fd-acts .ext { font-size: 13px; color: var(--muted); padding: 4px 6px; text-decoration: none; }
+.fd-added { position: sticky; bottom: 12px; display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-top: 14px; padding: 10px 12px 10px 16px; border-radius: 16px; background: var(--glass-bg, var(--panel2)); box-shadow: var(--glass-shadow, none); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); font-size: 14px; }
+.fd-added p { margin: 0; }
+.fd-cam { position: fixed; inset: 0; z-index: 60; background: #000; color: #fff; }
+.fd-cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.fd-aim { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.fd-aim i { width: min(78vw, 420px); height: min(34vw, 180px); border-radius: 18px; box-shadow: 0 0 0 100vmax rgb(0 0 0 / .45); border: 2px solid rgb(255 255 255 / .85); }
+.fd-cam-bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 16px 16px max(18px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(0 0 0 / .7) 35%); }
+.fd-cam-bar span { flex: 1; text-align: center; font-size: 14px; color: rgb(235 235 245 / .85); }
+.fd-cam-bar button, .fd-cam-bar .button { background: rgb(255 255 255 / .18); color: #fff; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); flex: none; cursor: pointer; }
+@media (max-width: 720px) {
+  .find-btn { height: 44px; }
+  .fd-thumb { width: 64px; height: 64px; }
+  .fd-toggle { margin-left: 0; }
+}
+.grid > .empty { grid-column: 1 / -1; }
