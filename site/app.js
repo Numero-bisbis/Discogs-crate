@@ -1593,6 +1593,7 @@
         if (MODE_VIEWS.includes(view) && !$('#drawer').classList.contains('open') && currentMode() === 'list') {
           const m = sideMode();
           if (m === 'crate') openCrate(); else if (m === 'decks' && window.CrateDecks) window.CrateDecks.open();
+          else if (m === 'dig' && window.CrateDig) window.CrateDig.open();
         }
       } else if (!el.hidden) closeCrate();
     };
@@ -1607,10 +1608,12 @@
     ['list', 'List', '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>', 'The list. Turning the phone sideways keeps it.'],
     ['crate', 'Crate', '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="5" width="6" height="14" rx="1"/><path d="M6.5 6.5 3 8v8l3.5 1.5M17.5 6.5 21 8v8l-3.5 1.5"/></svg>', 'Flick through the covers and tap one to turn it over. Turning the phone sideways opens it.'],
     ['decks', 'Decks', '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="4.5"/><circle cx="17" cy="12" r="4.5"/><circle cx="7" cy="12" r=".6" fill="currentColor"/><circle cx="17" cy="12" r=".6" fill="currentColor"/></svg>', 'Two turntables and a mixer for the previews. Turning the phone sideways opens them.'],
+    // Experimental (dig.js): the records' spines in a row, flipped through like a real crate, pulled out sideways into a pile
+    ['dig', 'Dig', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14M5 9h14"/><rect x="5" y="12.5" width="14" height="7.5" rx="1.2"/></svg>', 'Experimental: flip through the spines like a real crate and swipe a record sideways to pull it out for a mix or a playlist.'],
   ];
   // What sideways opens until you pick one: Crate on Records (the list if you'd chosen Grid before), Decks on Tracks.
   const sideMode = () => store.get('sideMode', null) || (view === 'tracks' ? 'decks' : store.get('crateSideways', true) ? 'crate' : 'list');
-  const currentMode = () => (!$('#crate').hidden ? 'crate' : document.body.classList.contains('decks-on') ? 'decks' : 'list');
+  const currentMode = () => (window.CrateDig && window.CrateDig.isOpen() ? 'dig' : !$('#crate').hidden ? 'crate' : document.body.classList.contains('decks-on') ? 'decks' : 'list');
   function viewSwitch(cls = '') {
     const cur = currentMode();
     return `<div class="vswitch ${cls}" role="group" aria-label="View">${MODES.map(([m, n, svg, why]) =>
@@ -1622,9 +1625,11 @@
   }
   function setMode(m) {
     store.set('sideMode', m);
-    const D = window.CrateDecks;
+    const D = window.CrateDecks, G = window.CrateDig;
+    if (m !== 'dig' && G) G.close();
     if (m === 'crate') { if (D) D.close(); openCrate(); }
     else if (m === 'decks') { closeCrate(); if (D) D.open(); }
+    else if (m === 'dig') { closeCrate(); if (D) D.close(); if (G) G.open(); }
     else { closeCrate(); if (D) D.close(); }
     syncSwitches();
   }
@@ -2676,7 +2681,11 @@
   window.CrateApp = {
     ctx: () => blCtx(), load: (k) => blLoad(k), track: (k) => trackObj(k), tracks: () => TRACKS, mix: () => currentMix(),
     viewSwitch: (c) => viewSwitch(c), modeChanged: () => syncSwitches(), modeViews: MODE_VIEWS,
-    view: () => view, busy: () => $('#drawer').classList.contains('open') || !$('#crate').hidden,
+    view: () => view, busy: () => $('#drawer').classList.contains('open') || !$('#crate').hidden || !!(window.CrateDig && window.CrateDig.isOpen()),
+    // what the Dig view (dig.js) borrows
+    list: () => (view === 'tracks' ? trackRecs : recordList), setMode: (m) => setMode(m), spOn: () => spOn(),
+    blend: (keys, name) => blPlay(keys, name), videos: (keys, name) => ybPlay(keys, name), spotify: (keys) => spPlay(keys.filter((k) => byKey.has(k))),
+    saveMix: (keys) => { const m = newMix(); m.tracks = keys.filter((k) => byKey.has(k)); saveUser(); if (view === 'mixes') renderMixes(); return m; },
     stopPlayer: () => { if (playing) closePlayer(); },
     releases: () => DATA.releases, openRecord: (r) => r && openRecord(r),
     pitchRange: () => settings.pitchRange || 8, cover: (r) => coverUrl(r), relation: (a, b) => C.camRelation(a, b), norm, esc, toast,

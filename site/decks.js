@@ -388,5 +388,5 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && root && !root.hidden) keepAwake(); });
   setTimeout(() => { if (sideways.matches && VIEWS.includes(APP.view()) && !APP.busy()) open(); }, 400);
 
-  window.CrateDecks = { open, close };
+  window.CrateDecks = { open, close, load: (i, k) => load(decks[i], k) }; // load: Dig's pile goes on the decks
 })();

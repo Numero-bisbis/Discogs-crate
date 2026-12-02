@@ -1,0 +1,121 @@
+/* Dig (dig.js): spines in a row, the record you're on tipped forward, and a pile of pulled records.
+   Same dark stage, glass capsules and iOS 26 sheet as Crate mode and konsta.css. */
+.dig { --dg-c: 300px; --dg-t: 34px; z-index: 29; }
+.dig .cf-count { flex: 1; }
+/* the bar floats over the crate, so the spines can run up behind it */
+.dig .cf-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 3; }
+@media (max-width: 480px) { .dig .cf-bar .vswitch { margin-left: auto; } }
+
+.dg-stage { flex: 1; position: relative; overflow: hidden; touch-action: none; cursor: grab;
+  -webkit-mask-image: linear-gradient(transparent calc(env(safe-area-inset-top) + 34px), #000 calc(env(safe-area-inset-top) + 96px));
+  mask-image: linear-gradient(transparent calc(env(safe-area-inset-top) + 34px), #000 calc(env(safe-area-inset-top) + 96px));
+  background: radial-gradient(120% 70% at 50% 72%, rgb(88 86 214 / .16), transparent 60%); }
+.dg-stage:active { cursor: grabbing; }
+
+/* One record: the cover faces you; its top edge (the spine) is a strip hinged along the top, folded back 90°.
+   Turning the whole record about that hinge shows either the cover or the spine. */
+.dg-rec { position: absolute; left: 50%; top: 0; width: var(--dg-c); height: var(--dg-c); margin-left: calc(var(--dg-c) / -2);
+  transform-origin: 50% 0; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; will-change: transform; }
+.dg-face { position: absolute; inset: 0; border-radius: 3px; overflow: hidden; background: #2c2c2e;
+  box-shadow: 0 22px 50px rgb(0 0 0 / .55), inset 0 0 0 .5px rgb(255 255 255 / .12); }
+.dg-face img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; -webkit-user-drag: none; }
+.dg-face img:not([src]) { visibility: hidden; }
+.dg-face::after { content: ""; position: absolute; inset: 0; background: #000; opacity: var(--sh, 0); pointer-events: none; }
+.dg-edge {
+  position: absolute; left: 0; right: 0; bottom: 100%; height: var(--dg-t); transform-origin: 50% 100%; transform: rotateX(90deg);
+  display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 3px 3px 1px 1px; overflow: hidden;
+  background-size: 1400% auto; background-repeat: no-repeat; color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), inset 0 -1px 0 rgb(0 0 0 / .45), inset 0 0 0 .5px rgb(255 255 255 / .08);
+}
+/* a shade over the artwork colour, darker at the ends like a sleeve's printed spine, keeps the text readable */
+.dg-edge::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(0 0 0 / .55), rgb(0 0 0 / .28) 30%, rgb(0 0 0 / .28) 70%, rgb(0 0 0 / .55)); }
+.dg-edge > * { position: relative; }
+.dg-e-t { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .6); font-size: 13px; line-height: 1; }
+.dg-e-t b { font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 11.5px; flex: none; max-width: 58%; overflow: hidden; text-overflow: ellipsis; }
+.dg-e-t span { overflow: hidden; text-overflow: ellipsis; opacity: .92; }
+.dg-edge small { flex: none; font-size: 10.5px; letter-spacing: .04em; opacity: .7; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgb(0 0 0 / .6); }
+.dg-dot { display: none; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent, #5e5ce6); box-shadow: 0 0 0 2px rgb(0 0 0 / .35); }
+.dg-rec.pulled .dg-dot { display: block; }
+@media (max-width: 380px) { .dg-edge small { display: none; } }
+
+/* Under the crate: what you're on, and the pile */
+.dg-foot { position: relative; z-index: 2; padding: 2px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.dg-info { text-align: center; display: flex; flex-direction: column; gap: 2px; min-height: 58px; max-width: 100%; }
+.dg-info > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dg-info b { font-size: 17px; } .dg-info span { color: rgb(255 255 255 / .75); font-size: 15px; }
+.dg-info small { color: rgb(255 255 255 / .45); font-size: 12px; font-variant-numeric: tabular-nums; }
+.dg-info em { font-style: normal; color: #a5a6ff; font-weight: 600; }
+
+.dg-tray {
+  display: flex; align-items: center; gap: 12px; width: min(100%, 420px); min-height: 58px; padding: 8px 10px 8px 12px; border-radius: 999px; color: #fff; text-align: left;
+  --glass-bg: rgb(50 50 52 / .62); background: var(--glass-bg);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .15), inset 0 0 10px 0 rgb(255 255 255 / .075), 0 8px 30px rgb(0 0 0 / .35);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6);
+}
+.dg-tray svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
+.dg-tray.empty { justify-content: center; color: rgb(255 255 255 / .7); font-size: 14px; font-weight: 500; min-height: 48px; }
+.dg-stack { display: flex; flex: none; padding-left: 4px; }
+.dg-stack img, .dg-stack i { width: 38px; height: 38px; border-radius: 7px; object-fit: cover; margin-left: -16px; box-shadow: 0 0 0 2px #2a2a2c, 0 3px 8px rgb(0 0 0 / .4); display: block; background: #3a3a3c; }
+.dg-stack > :first-child { margin-left: 0; }
+.dg-stack > :nth-last-child(2) { transform: rotate(-4deg); } .dg-stack > :nth-last-child(3) { transform: rotate(3deg); }
+.dg-tl { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dg-tl b { font-size: 15px; } .dg-tl small { font-size: 12px; color: rgb(255 255 255 / .55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dg-go { flex: none; background: #fff; color: #000; font-weight: 600; font-size: 14px; padding: 8px 16px; border-radius: 999px; }
+
+/* Over Dig the player floats above the pile, like it does over Crate */
+body.dig-on .player { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 70px); }
+
+/* The pile: an iOS 26 sheet that floats with rounded corners all round */
+.dg-sheet { position: absolute; inset: 0; z-index: 10; background: rgb(0 0 0 / 0); transition: background .25s; display: flex; align-items: flex-end; justify-content: center; }
+.dg-sheet.on { background: rgb(0 0 0 / .5); }
+.dg-sheet-in {
+  --text: #fff; --muted: rgb(235 235 245 / .6); --faint: rgb(235 235 245 / .3); --fill: rgb(255 255 255 / .12); --panel3: rgb(255 255 255 / .2); --sep: rgb(255 255 255 / .1);
+  color-scheme: dark; color: #fff; background: #1c1c1e; width: min(100% - 16px, 560px); max-height: calc(100% - 56px - env(safe-area-inset-top));
+  margin-bottom: max(8px, env(safe-area-inset-bottom)); border-radius: 32px; box-shadow: 0 -8px 40px rgb(0 0 0 / .4);
+  display: flex; flex-direction: column; overflow: hidden; transform: translateY(105%); transition: transform .32s cubic-bezier(.2, .8, .25, 1);
+}
+.dg-sheet.on .dg-sheet-in { transform: none; }
+.dg-sh-head { position: relative; display: flex; align-items: center; gap: 8px; padding: 18px 14px 6px 20px; }
+.dg-sh-head .grab { position: absolute; top: 6px; left: 50%; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: rgb(255 255 255 / .22); }
+.dg-sh-head h2 { flex: 1; margin: 0; font-size: 20px; }
+.dg-sh-head h2 small { color: var(--muted); font-weight: 500; font-size: 15px; margin-left: 4px; }
+.dg-sh-head button { background: var(--fill); color: #fff; }
+.dg-done { font-weight: 600; }
+.dg-sh-sub { margin: 0; padding: 0 20px 8px; color: var(--muted); font-size: 13px; }
+.dg-pile { list-style: none; margin: 0; padding: 0 8px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; flex: 1; min-height: 0; }
+.dg-pile li { display: flex; align-items: center; gap: 12px; padding: 10px 6px 10px 10px; }
+.dg-pile li + li { border-top: .5px solid var(--sep); }
+.dg-pile img, .dg-pile .noimg { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; flex: none; background: #2c2c2e; }
+.dg-row { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.dg-rt { display: flex; flex-direction: column; min-width: 0; }
+.dg-rt b, .dg-rt small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dg-rt b { font-size: 15px; } .dg-rt small { font-size: 12px; color: var(--muted); }
+.dg-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-right: -4px; padding-bottom: 1px; }
+.dg-chips::-webkit-scrollbar { display: none; }
+.dg-chip { flex: none; display: inline-flex; align-items: baseline; gap: 5px; min-height: 28px; padding: 4px 10px; border-radius: 999px; background: var(--fill); color: #fff; font-size: 13px; }
+.dg-chip small { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.dg-chip.on { background: var(--accent, #5e5ce6); }
+.dg-chip.on small { color: rgb(255 255 255 / .8); }
+.dg-rb { display: flex; align-items: center; gap: 4px; flex: none; }
+.dg-rb button { width: 36px; height: 36px; min-height: 0; padding: 0; display: grid; place-items: center; background: var(--fill); color: #fff; }
+.dg-rb svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.dg-rb .play svg { width: 15px; height: 15px; stroke: none; }
+.dg-rb .play.on { background: var(--accent, #5e5ce6); }
+.dg-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px 14px 14px; border-top: .5px solid var(--sep); }
+.dg-acts button { min-height: 46px; background: var(--fill); color: #fff; font-weight: 600; font-size: 15px; }
+.dg-acts .primary { grid-column: 1 / -1; background: #fff; color: #000; }
+.dg-acts .primary:disabled { opacity: .4; }
+.dg-acts .dg-clear { background: none; color: rgb(255 105 97); }
+.dg-acts > :last-child:nth-child(even) { grid-column: 1 / -1; }
+
+/* A phone on its side: the cover and the pile sit side by side */
+@media (orientation: landscape) and (max-height: 500px) {
+  .dig { flex-direction: row; }
+  .dig .dg-stage { flex: 1 1 auto; min-width: 0; height: 100%; }
+  .dig .dg-foot { flex: 0 0 min(40%, 340px); justify-content: center; padding-top: 60px; }
+}
+/* with something playing, the player takes the caption's place; it steps aside while the pile is open */
+body.dig-on.has-player .dg-info { visibility: hidden; }
+body.dg-sheet-on .player { visibility: hidden; }
