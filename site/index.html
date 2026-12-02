@@ -29,7 +29,7 @@
     <button data-view="value"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 17.5l5-5.5 4 3.5 7.5-8.5"/><path d="M15 7h5v5"/></svg><span>Value</span></button>
     <button data-view="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg><span>Settings</span></button>
   </nav>
-  <div class="search-wrap"><input id="search" type="search" placeholder="Search artist, title, label, cat no." autocomplete="off" enterkeyhint="search"></div>
+  <div class="search-wrap"><input id="search" type="search" placeholder="Search artist, title, label, cat no." autocomplete="off" enterkeyhint="search"><button class="find-btn" data-find="" title="Find a record on Discogs: type, scan a barcode or take a photo, then add it to your collection" aria-label="Find on Discogs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M12 8v8M8 12h8"/></svg><span>Find</span></button></div>
 </header>
 <div id="status" class="status"></div>
 
@@ -75,5 +75,6 @@
 <script src="app.js"></script>
 <script src="decks.js"></script>
 <script src="value.js"></script>
+<script src="find.js"></script>
 </body>
 </html>
