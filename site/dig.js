@@ -49,25 +49,26 @@
       <div class="dg-sheet" hidden><div class="dg-sheet-in" role="dialog" aria-label="Pulled records"></div></div>`;
     document.body.appendChild(root);
     stage = $('.dg-stage', root);
-    stage.innerHTML = Array.from({ length: POOL }, () => `<div class="dg-rec"><div class="dg-edge"></div><div class="dg-face"><img alt="" decoding="async" draggable="false"></div></div>`).join('');
+    stage.innerHTML = Array.from({ length: POOL }, () => `<div class="dg-rec"><div class="dg-edge"><span class="dg-e-t"><b></b><span></span></span><small></small><i class="dg-dot"></i></div><div class="dg-face"><img alt="" decoding="async" draggable="false"><i class="dg-shade"></i></div></div>`).join('');
     DG.slots = [...stage.children];
+    // each slot keeps handles on its parts and the last values written, so a frame only touches what changed
+    DG.slots.forEach((c) => { c._img = $('img', c); c._edge = $('.dg-edge', c); c._a = $('.dg-e-t b', c); c._t = $('.dg-e-t span', c); c._c = $('small', c); c._sh = $('.dg-shade', c); c._w = {}; });
     wire();
-  }
-  function edgeHtml(r) {
-    const cat = r.labels[0]?.catno && r.labels[0].catno !== 'none' ? r.labels[0].catno : r.year || '';
-    return `<span class="dg-e-t"><b>${esc(r.artist)}</b><span>${esc(r.title)}</span></span><small>${esc(cat)}</small><i class="dg-dot"></i>`;
   }
   function paintSlot(c, r) {
     const url = APP.cover(r), thumb = r.thumb && !/spacer\.gif/.test(r.thumb) ? r.thumb : url;
-    $('img', c).removeAttribute('src'); c.dataset.cv = ''; // the big cover loads only once the record comes near the front (render)
-    const e = $('.dg-edge', c);
+    c._img.removeAttribute('src'); c.dataset.cv = ''; // the big cover loads only once the record comes near the front (render)
+    const e = c._edge;
     // The spine takes its colour from a blown-up corner of the artwork, like a sleeve printed in the same colours
     e.style.backgroundImage = thumb ? `url("${thumb.replace(/"/g, '%22')}")` : '';
     e.style.backgroundColor = `hsl(${hue(r.id)} 28% 30%)`;
     e.style.backgroundPosition = `${50 + jitter(r.id) * 35}% ${50 + jitter(r.id + 7) * 35}%`;
-    e.innerHTML = edgeHtml(r);
+    c._a.textContent = r.artist; c._t.textContent = r.title;
+    c._c.textContent = r.labels[0]?.catno && r.labels[0].catno !== 'none' ? r.labels[0].catno : r.year || '';
     c.classList.toggle('pulled', pulled(r));
   }
+  // write a style only when it changed: most of a frame's cost was rewriting the same values on every record
+  const put = (c, k, v, set) => { if (c._w[k] !== v) { c._w[k] = v; set(v); } };
 
   // ---------- open / close ----------
   function open() {
@@ -127,20 +128,24 @@
 
   // ---------- motion ----------
   function kick() { if (!DG.raf) { DG.last = DG.prev = performance.now(); DG.raf = requestAnimationFrame(tick); } }
-  function go(i) { DG.coast = 0; DG.target = Math.max(0, Math.min(DG.list.length - 1, i)); kick(); }
+  // Every move is one critically damped spring that keeps the finger's speed: a flick glides out and lands exactly on
+  // a record with no change of pace in between (the same feel as Crate mode, which glides to its record)
+  function go(i, w) { DG.w = w || 1 / 85; DG.target = Math.max(0, Math.min(DG.list.length - 1, i)); kick(); }
+  function fling(v) { // v: records per ms
+    const W = 1 / 260, n = DG.list.length - 1;
+    DG.sv = v;
+    go(Math.max(0, Math.min(n, Math.round(DG.pos + v / W))), W); // where friction alone would stop it, rounded to a record
+  }
   function tick(now) {
     const dt = Math.max(1, Math.min(64, now - DG.last)); DG.last = now;
     const before = DG.pos;
-    if (!DG.drag && DG.coast) {
-      // a flick carries on and slows down like iOS scrolling, then settles on the nearest record
-      const n = DG.list.length - 1;
-      DG.pos += DG.coast * dt;
-      DG.coast *= Math.exp(-dt / 330);
-      if (DG.pos < 0 || DG.pos > n) { DG.pos = Math.max(-0.4, Math.min(n + 0.4, DG.pos)); DG.coast = 0; }
-      if (Math.abs(DG.coast) < 0.0025) { DG.target = Math.max(0, Math.min(n, Math.round(DG.pos + DG.coast * 120))); DG.coast = 0; }
-    } else if (!DG.drag) {
-      const d = DG.target - DG.pos;
-      DG.pos = Math.abs(d) < 0.001 ? DG.target : DG.pos + d * (1 - Math.exp(-dt / 90));
+    if (!DG.drag && DG.pos !== DG.target) {
+      const w = DG.w || 1 / 85;
+      // exact step of x'' = -w²(x - target) - 2w x', so it can't overshoot or wobble at any frame rate
+      const x0 = DG.pos - DG.target, v0 = DG.sv || 0, e = Math.exp(-w * dt), c2 = v0 + w * x0;
+      DG.pos = DG.target + (x0 + c2 * dt) * e;
+      DG.sv = (c2 - w * (x0 + c2 * dt)) * e;
+      if (Math.abs(DG.pos - DG.target) < 0.0008 && Math.abs(DG.sv) < 0.00005) { DG.pos = DG.target; DG.sv = 0; }
     }
     DG.vel += ((DG.pos - before) / dt - DG.vel) * 0.35;
     // The spines lean the way you riffle, then settle back upright
@@ -155,7 +160,7 @@
     }
     if (P && P.back != null && !P.fly) { P.back = Math.min(1, P.back + dt / 260); if (P.back >= 1) DG.pull = null; }
     render();
-    const busy = DG.drag || DG.coast || DG.pos !== DG.target || Math.abs(DG.lean) > 0.05 || Math.abs(DG.vel) > 1e-5 || DG.pull;
+    const busy = DG.drag || DG.pos !== DG.target || Math.abs(DG.lean) > 0.05 || Math.abs(DG.vel) > 1e-5 || DG.pull;
     DG.raf = busy ? requestAnimationFrame(tick) : 0;
     if (!busy) DG.lean = DG.vel = 0;
   }
@@ -168,12 +173,12 @@
     const free = DG.slots.filter((c) => !want.has(+c.dataset.i) || c.dataset.i === '');
     const have = new Map(DG.slots.filter((c) => c.dataset.i !== '' && want.has(+c.dataset.i)).map((c) => [+c.dataset.i, c]));
     want.forEach((i) => { if (!have.has(i) && free.length) { const c = free.pop(); c.dataset.i = i; paintSlot(c, DG.list[i]); have.set(i, c); } });
-    free.forEach((c) => { c.dataset.i = ''; c.style.visibility = 'hidden'; });
+    free.forEach((c) => { c.dataset.i = ''; put(c, 'v', 'hidden', (v) => (c.style.visibility = v)); });
     have.forEach((c, i) => {
       const d = i - DG.pos, { y, a, s, k } = place(d), id = DG.list[i].id;
-      c.style.setProperty('--sh', (k * 0.75).toFixed(3)); // a cover turned away from the light goes dark
+      put(c, 'sh', (Math.round(k * 40) / 40 * 0.75).toFixed(3), (v) => (c._sh.style.opacity = v)); // a cover turned away from the light goes dark
       // Spines far back only need their edge: loading every cover while you riffle is what made flicking stutter
-      if (Math.abs(d) < 2.5 && !c.dataset.cv) { const u = APP.cover(DG.list[i]); c.dataset.cv = '1'; if (u) $('img', c).src = u; }
+      if (Math.abs(d) < 2.5 && !c.dataset.cv) { const u = APP.cover(DG.list[i]); c.dataset.cv = '1'; if (u) c._img.src = u; }
       const lean = Math.abs(d) > 0.5 ? DG.lean * Math.min(1, Math.abs(d) - 0.5) : 0;
       const jx = jitter(id) * 3 * Math.min(1, Math.abs(d)), jr = jitter(id + 3) * 0.7 * Math.min(1, Math.abs(d));
       let pre = '', op = 1;
@@ -183,10 +188,14 @@
         pre = `translate3d(${P.dx.toFixed(1)}px,${(-Math.abs(P.dx) * 0.06).toFixed(1)}px,0) rotateZ(${(P.dx * 0.025).toFixed(2)}deg) `;
         if (P.fly) op = 0; else if (P.back != null) op = P.back;
       }
-      c.style.visibility = op <= 0 ? 'hidden' : '';
-      c.style.opacity = op < 1 ? op.toFixed(3) : '';
-      c.style.zIndex = (P && P.i === i ? 2000 : 1000) - Math.round(Math.abs(d) * 20) + (d > 0 ? 1 : 0);
-      c.style.transform = `${pre}translate3d(${jx.toFixed(1)}px,${y.toFixed(1)}px,0) perspective(1100px) rotateX(${(a + lean).toFixed(2)}deg) rotateZ(${jr.toFixed(2)}deg) scale(${s.toFixed(4)})`;
+      put(c, 'v', op <= 0 ? 'hidden' : '', (v) => (c.style.visibility = v));
+      put(c, 'o', op < 1 ? op.toFixed(2) : '', (v) => (c.style.opacity = v));
+      put(c, 'z', String((P && P.i === i ? 2000 : 1000) - Math.round(Math.abs(d) * 20) + (d > 0 ? 1 : 0)), (v) => (c.style.zIndex = v));
+      const tf = `${pre}translate3d(${jx.toFixed(1)}px,${y.toFixed(1)}px,0) perspective(1100px) rotateX(${(Math.abs(d) >= 1.35 && !(P && P.i === i) ? lean : a + lean).toFixed(2)}deg) rotateZ(${jr.toFixed(2)}deg) scale(${s.toFixed(4)})`;
+      put(c, 't', tf, (v) => (c.style.transform = v));
+      // Records standing edge-on further back are drawn as a flat spine: one layer each instead of a 3D box,
+      // which is what keeps a long riffle as light as Crate mode
+      put(c, 'f', Math.abs(d) >= 1.35 && !(P && P.i === i), (v) => c.classList.toggle('flat', v));
     });
     const i = Math.max(0, Math.min(n - 1, Math.round(DG.pos)));
     if (i !== DG.shown) { DG.shown = i; paintInfo(); }
@@ -347,7 +356,7 @@
       stage.setPointerCapture(e.pointerId);
       const hit = e.target.closest('.dg-rec');
       DG.drag = { x: e.clientX, y: e.clientY, pos: DG.pos, axis: null, moved: 0, t0: performance.now(), hit: hit && hit.dataset.i !== '' ? +hit.dataset.i : null, s: [[performance.now(), e.clientX, e.clientY]] };
-      DG.coast = 0;
+      DG.sv = 0;
       DG.target = DG.pos;
       kick();
     });
@@ -391,9 +400,8 @@
       }
       if (g.axis === 'y' || g.axis === 'x') {
         const v = (g.axis === 'y' ? y1 - y0 : x0 - x1) / ms / per(); // records per ms
-        if (performance.now() - t1 > 80 || Math.abs(v) < 0.004) { go(Math.round(DG.pos)); return; } // let go without a flick
-        DG.coast = Math.max(-0.12, Math.min(0.12, v));
-        kick();
+        if (performance.now() - t1 > 80 || Math.abs(v) < 0.003) { DG.sv = 0; go(Math.round(DG.pos)); return; } // let go without a flick
+        fling(Math.max(-0.1, Math.min(0.1, v)));
         return;
       }
       const P = DG.pull; if (!P) return;
@@ -407,7 +415,7 @@
     let wheelT = 0;
     stage.addEventListener('wheel', (e) => {
       e.preventDefault();
-      DG.coast = 0;
+      DG.sv = 0;
       const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : -e.deltaY;
       DG.pos = Math.max(0, Math.min(DG.list.length - 1, DG.pos + d / per() / 1.5));
       DG.target = DG.pos;
