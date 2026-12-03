@@ -6,24 +6,25 @@
 .dig .cf-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 3; }
 @media (max-width: 480px) { .dig .cf-bar .vswitch { margin-left: auto; } }
 
-.dg-stage { flex: 1; position: relative; overflow: hidden; touch-action: none; cursor: grab;
-  -webkit-mask-image: linear-gradient(transparent calc(env(safe-area-inset-top) + 34px), #000 calc(env(safe-area-inset-top) + 96px));
-  mask-image: linear-gradient(transparent calc(env(safe-area-inset-top) + 34px), #000 calc(env(safe-area-inset-top) + 96px));
+.dg-stage { flex: 1; position: relative; z-index: 1; overflow: hidden; touch-action: none; cursor: grab;
   background: radial-gradient(120% 70% at 50% 72%, rgb(88 86 214 / .16), transparent 60%); }
 .dg-stage:active { cursor: grabbing; }
+/* spines run up behind the bar and fade out (a shade on top, not a mask: a mask repaints the whole crate every frame) */
+.dig::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top) + 96px); z-index: 2; pointer-events: none;
+  background: linear-gradient(#000 calc(100% - 62px), transparent); }
 
 /* One record: the cover faces you; its top edge (the spine) is a strip hinged along the top, folded back 90°.
    Turning the whole record about that hinge shows either the cover or the spine. */
 .dg-rec { position: absolute; left: 50%; top: 0; width: var(--dg-c); height: var(--dg-c); margin-left: calc(var(--dg-c) / -2);
   transform-origin: 50% 0; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; will-change: transform; }
 .dg-face { position: absolute; inset: 0; border-radius: 3px; overflow: hidden; background: #2c2c2e;
-  box-shadow: 0 22px 50px rgb(0 0 0 / .55), inset 0 0 0 .5px rgb(255 255 255 / .12); }
+  box-shadow: 0 14px 30px rgb(0 0 0 / .5), inset 0 0 0 .5px rgb(255 255 255 / .12); }
 .dg-face img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; -webkit-user-drag: none; }
 .dg-face img:not([src]) { visibility: hidden; }
 .dg-face::after { content: ""; position: absolute; inset: 0; background: #000; opacity: var(--sh, 0); pointer-events: none; }
 .dg-edge {
   position: absolute; left: 0; right: 0; bottom: 100%; height: var(--dg-t); transform-origin: 50% 100%; transform: rotateX(90deg);
-  display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 2px 2px 1px 1px; overflow: hidden;
+  display: flex; align-items: center; gap: 7px; padding: 0 9px; border-radius: 2px 2px 1px 1px; overflow: hidden;
   background-size: 1400% auto; background-repeat: no-repeat; color: #fff;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), inset 0 -1px 0 rgb(0 0 0 / .45), inset 0 0 0 .5px rgb(255 255 255 / .08);
 }
@@ -31,10 +32,10 @@
 .dg-edge::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(0 0 0 / .55), rgb(0 0 0 / .28) 30%, rgb(0 0 0 / .28) 70%, rgb(0 0 0 / .55)); }
 .dg-edge > * { position: relative; }
 .dg-e-t { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  text-shadow: 0 1px 2px rgb(0 0 0 / .6); font-size: 10.5px; line-height: 1; }
-.dg-e-t b { font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 9.5px; flex: none; max-width: 58%; overflow: hidden; text-overflow: ellipsis; }
+  text-shadow: 0 1px 2px rgb(0 0 0 / .6); font-size: 9.5px; line-height: 1; }
+.dg-e-t b { font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 8.5px; flex: none; max-width: 58%; overflow: hidden; text-overflow: ellipsis; }
 .dg-e-t span { overflow: hidden; text-overflow: ellipsis; opacity: .92; }
-.dg-edge small { flex: none; font-size: 9px; letter-spacing: .04em; opacity: .7; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgb(0 0 0 / .6); }
+.dg-edge small { flex: none; font-size: 8px; letter-spacing: .04em; opacity: .7; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgb(0 0 0 / .6); }
 .dg-dot { display: none; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent, #5e5ce6); box-shadow: 0 0 0 2px rgb(0 0 0 / .35); }
 .dg-rec.pulled .dg-dot { display: block; }
 @media (max-width: 380px) { .dg-edge small { display: none; } }
@@ -124,3 +125,8 @@ body.dg-sheet-on .player { visibility: hidden; }
 .dg-fly { position: fixed; z-index: 60; border-radius: 3px; overflow: hidden; pointer-events: none; transform-origin: 0 0;
   box-shadow: 0 18px 40px rgb(0 0 0 / .55), 0 0 0 .5px rgb(255 255 255 / .12); will-change: transform; }
 .dg-fly img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* the moment it's held up: the crate dims and its name shows under it */
+.dg-scrim { position: fixed; inset: 0; z-index: 55; pointer-events: none; background: rgb(0 0 0 / .62); opacity: 0; }
+.dg-held { position: absolute; left: 16px; right: 16px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.dg-held b { font-size: 19px; } .dg-held span { color: rgb(255 255 255 / .72); font-size: 15px; }

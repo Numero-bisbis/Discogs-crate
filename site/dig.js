@@ -58,8 +58,8 @@
     return `<span class="dg-e-t"><b>${esc(r.artist)}</b><span>${esc(r.title)}</span></span><small>${esc(cat)}</small><i class="dg-dot"></i>`;
   }
   function paintSlot(c, r) {
-    const img = $('img', c), url = APP.cover(r), thumb = r.thumb && !/spacer\.gif/.test(r.thumb) ? r.thumb : url;
-    if (url) img.src = url; else img.removeAttribute('src');
+    const url = APP.cover(r), thumb = r.thumb && !/spacer\.gif/.test(r.thumb) ? r.thumb : url;
+    $('img', c).removeAttribute('src'); c.dataset.cv = ''; // the big cover loads only once the record comes near the front (render)
     const e = $('.dg-edge', c);
     // The spine takes its colour from a blown-up corner of the artwork, like a sleeve printed in the same colours
     e.style.backgroundImage = thumb ? `url("${thumb.replace(/"/g, '%22')}")` : '';
@@ -102,13 +102,13 @@
     DG.W = stage.clientWidth; DG.H = stage.clientHeight;
     const side = DG.W > DG.H * 1.3; // a phone on its side: smaller cover, so the spines still show
     DG.C = Math.round(Math.max(150, Math.min(DG.W - 56, DG.H * (side ? 0.5 : 0.46), 360)));
-    DG.T = DG.C < 220 ? 15 : 17; // about as thin as a real sleeve's edge, still readable
+    DG.T = DG.C < 220 ? 13 : 14; // about as thin as a real sleeve's edge
     root.style.setProperty('--dg-c', DG.C + 'px');
     root.style.setProperty('--dg-t', DG.T + 'px');
     // The cover sits low, with the records still to come stacked above it and a few you've passed below
     DG.Y0 = Math.round(DG.H - DG.C - (DG.T * 2.2 + 18));
   }
-  const G1 = () => DG.T + 12, G2 = () => DG.T + 2;
+  const G1 = () => DG.T + 12, G2 = () => DG.T + 1.5;
   function place(d) {
     const { C, T, Y0 } = DG;
     let y, a, s = 1;
@@ -127,13 +127,20 @@
 
   // ---------- motion ----------
   function kick() { if (!DG.raf) { DG.last = DG.prev = performance.now(); DG.raf = requestAnimationFrame(tick); } }
-  function go(i) { DG.target = Math.max(0, Math.min(DG.list.length - 1, i)); kick(); }
+  function go(i) { DG.coast = 0; DG.target = Math.max(0, Math.min(DG.list.length - 1, i)); kick(); }
   function tick(now) {
     const dt = Math.max(1, Math.min(64, now - DG.last)); DG.last = now;
     const before = DG.pos;
-    if (!DG.drag) {
+    if (!DG.drag && DG.coast) {
+      // a flick carries on and slows down like iOS scrolling, then settles on the nearest record
+      const n = DG.list.length - 1;
+      DG.pos += DG.coast * dt;
+      DG.coast *= Math.exp(-dt / 330);
+      if (DG.pos < 0 || DG.pos > n) { DG.pos = Math.max(-0.4, Math.min(n + 0.4, DG.pos)); DG.coast = 0; }
+      if (Math.abs(DG.coast) < 0.0025) { DG.target = Math.max(0, Math.min(n, Math.round(DG.pos + DG.coast * 120))); DG.coast = 0; }
+    } else if (!DG.drag) {
       const d = DG.target - DG.pos;
-      DG.pos = Math.abs(d) < 0.002 ? DG.target : DG.pos + d * (1 - Math.exp(-dt / 110));
+      DG.pos = Math.abs(d) < 0.001 ? DG.target : DG.pos + d * (1 - Math.exp(-dt / 90));
     }
     DG.vel += ((DG.pos - before) / dt - DG.vel) * 0.35;
     // The spines lean the way you riffle, then settle back upright
@@ -148,7 +155,7 @@
     }
     if (P && P.back != null && !P.fly) { P.back = Math.min(1, P.back + dt / 260); if (P.back >= 1) DG.pull = null; }
     render();
-    const busy = DG.drag || DG.pos !== DG.target || Math.abs(DG.lean) > 0.05 || Math.abs(DG.vel) > 1e-5 || DG.pull;
+    const busy = DG.drag || DG.coast || DG.pos !== DG.target || Math.abs(DG.lean) > 0.05 || Math.abs(DG.vel) > 1e-5 || DG.pull;
     DG.raf = busy ? requestAnimationFrame(tick) : 0;
     if (!busy) DG.lean = DG.vel = 0;
   }
@@ -165,6 +172,8 @@
     have.forEach((c, i) => {
       const d = i - DG.pos, { y, a, s, k } = place(d), id = DG.list[i].id;
       c.style.setProperty('--sh', (k * 0.75).toFixed(3)); // a cover turned away from the light goes dark
+      // Spines far back only need their edge: loading every cover while you riffle is what made flicking stutter
+      if (Math.abs(d) < 2.5 && !c.dataset.cv) { const u = APP.cover(DG.list[i]); c.dataset.cv = '1'; if (u) $('img', c).src = u; }
       const lean = Math.abs(d) > 0.5 ? DG.lean * Math.min(1, Math.abs(d) - 0.5) : 0;
       const jx = jitter(id) * 3 * Math.min(1, Math.abs(d)), jr = jitter(id + 3) * 0.7 * Math.min(1, Math.abs(d));
       let pre = '', op = 1;
@@ -220,30 +229,35 @@
     flyToPile(slot, r).then(done);
     P.fly = true;
   }
+  // The pulled record is held up big in front of you for a moment, then racked into the pile at the bottom
   function flyToPile(slot, r) {
     const face = $('.dg-face', slot).getBoundingClientRect(), edge = $('.dg-edge', slot).getBoundingClientRect();
-    // a spine pulled straight from the row lifts as a cover the width of the spine
     const from = face.height > 60 ? face : { left: edge.left, top: edge.top - edge.width / 2, width: edge.width, height: edge.width };
     const tray = $('.dg-tray', root), stack = $('.dg-stack', tray);
-    const tb = (stack || tray).getBoundingClientRect();
+    const tb = (stack || tray).getBoundingClientRect(), sb = stage.getBoundingClientRect();
     const size = 38, tx = stack && pile.length < 5 ? tb.right - 16 : stack ? tb.right - size : tb.left + 14, ty = tb.top + (tb.height - size) / 2;
+    const big = Math.min(sb.width - 40, DG.C * 1.22, 440), bx = sb.left + (sb.width - big) / 2, by = sb.top + Math.max(60, (sb.height - big) / 2 - 10);
+    const scrim = document.createElement('div');
+    scrim.className = 'dg-scrim';
+    scrim.innerHTML = `<div class="dg-held" style="top:${(by + big + 14).toFixed(0)}px"><b>${esc(r.title)}</b><span>${esc(r.artist)}</span></div>`;
     const el = document.createElement('div');
     el.className = 'dg-fly';
     const url = APP.cover(r);
     el.innerHTML = url ? `<img src="${esc(url)}" alt="">` : '';
     el.style.background = `hsl(${hue(r.id)} 28% 34%)`;
     Object.assign(el.style, { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px' });
-    root.appendChild(el);
-    const s1 = size / from.width, dx = tx - from.left, dy = ty - from.top;
-    const midX = dx * 0.45, midY = Math.min(dy * 0.25, -30);
+    root.append(scrim, el);
+    const k = (w) => w / from.width;
     const t = (x, y, sc, rot) => `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${rot}deg) scale(${sc.toFixed(4)})`;
+    const r0 = P0rot(slot), dur = 1250;
     const a = el.animate([
-      { transform: t(0, 0, 1, (P0rot(slot))), offset: 0 },
-      { transform: t(midX, midY, Math.max(s1, 0.55), dx > 0 ? 6 : -6), offset: 0.4, easing: 'cubic-bezier(.4,0,.6,1)' },
-      { transform: t(dx, dy, s1, -4), offset: 1 },
-    ], { duration: 680, delay: 90, easing: 'cubic-bezier(.3,.1,.3,1)', fill: 'forwards' });
-    el.style.transformOrigin = '0 0';
-    return new Promise((ok) => { a.onfinish = () => { el.remove(); ok(); }; a.oncancel = a.onfinish; });
+      { transform: t(0, 0, 1, r0), offset: 0, easing: 'cubic-bezier(.2,.7,.2,1)' },
+      { transform: t(bx - from.left, by - from.top, k(big), 0), offset: 0.32 },
+      { transform: t(bx - from.left, by - from.top - 4, k(big), 0), offset: 0.6, easing: 'cubic-bezier(.5,0,.75,0)' },
+      { transform: t(tx - from.left, ty - from.top, k(size), -3), offset: 1 },
+    ], { duration: dur, fill: 'forwards' });
+    scrim.animate([{ opacity: 0 }, { opacity: 1, offset: 0.28 }, { opacity: 1, offset: 0.6 }, { opacity: 0, offset: 0.85 }], { duration: dur, fill: 'forwards' });
+    return new Promise((ok) => { a.onfinish = () => { el.remove(); scrim.remove(); ok(); }; a.oncancel = a.onfinish; });
   }
   const P0rot = (slot) => { const m = /rotateZ\((-?[\d.]+)deg\)/.exec(slot.style.transform); return m ? +m[1] : 0; };
   function paintTray(bump) {
@@ -251,7 +265,7 @@
     pile = pile.filter((p) => recs.has(p.id));
     if (!pile.length) {
       t.className = 'dg-tray empty';
-      t.innerHTML = `${PULL_SVG}<span>Swipe a record sideways to pull it out</span>`;
+      t.innerHTML = `${PULL_SVG}<span>Swipe the front cover sideways to pull it out</span>`;
       return;
     }
     const thumbs = pile.slice(-4).map((p) => { const r = recs.get(p.id), u = r.thumb || APP.cover(r); return u ? `<img src="${esc(u)}" alt="">` : `<i style="background:hsl(${hue(r.id)} 28% 34%)"></i>`; }).join('');
@@ -327,12 +341,13 @@
 
   // ---------- touch ----------
   function wire() {
-    const per = () => 34; // finger travel for one record
+    const per = () => 30; // finger travel for one record
     stage.addEventListener('pointerdown', (e) => {
       if (e.button) return;
       stage.setPointerCapture(e.pointerId);
       const hit = e.target.closest('.dg-rec');
       DG.drag = { x: e.clientX, y: e.clientY, pos: DG.pos, axis: null, moved: 0, t0: performance.now(), hit: hit && hit.dataset.i !== '' ? +hit.dataset.i : null, s: [[performance.now(), e.clientX, e.clientY]] };
+      DG.coast = 0;
       DG.target = DG.pos;
       kick();
     });
@@ -341,23 +356,25 @@
       const dx = e.clientX - g.x, dy = e.clientY - g.y;
       g.moved = Math.max(g.moved, Math.hypot(dx, dy));
       if (!g.axis && g.moved > 9) {
-        // Sideways pulls the record under your finger (or the one in front); up and down flips through
-        g.axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
-        if (g.axis === 'x') {
-          const i = g.hit != null && Math.abs(g.hit - DG.pos) < 6 ? g.hit : Math.round(DG.pos);
-          DG.pull = { i, dx: 0, drag: true, out: false, to: 0, back: null };
-          DG.target = DG.pos = Math.round(DG.pos);
+        // Up and down, or sideways on the spines, flips through. Sideways on the cover in front pulls that record out.
+        const side = Math.abs(dx) > Math.abs(dy) * 1.2, front = Math.round(DG.pos);
+        g.axis = side && g.hit === front && Math.abs(DG.pos - front) < 0.25 ? 'pull' : side ? 'x' : 'y';
+        if (g.axis === 'pull') {
+          DG.pull = { i: front, dx: 0, drag: true, out: false, to: 0, back: null };
+          DG.target = DG.pos = front;
         }
+        g.x = e.clientX; g.y = e.clientY; g.pos = DG.pos; // no jump when the drag picks its direction
       }
       const now = performance.now();
       g.s.push([now, e.clientX, e.clientY]);
       while (g.s.length > 2 && now - g.s[0][0] > 100) g.s.shift();
-      if (g.axis === 'y') {
-        let p = g.pos + dy / per();
+      const mx = e.clientX - g.x, my = e.clientY - g.y;
+      if (g.axis === 'y' || g.axis === 'x') {
+        let p = g.pos + (g.axis === 'y' ? my : -mx) / per(); // swipe down or left for the next record
         const n = DG.list.length - 1;
         if (p < 0) p /= 3; else if (p > n) p = n + (p - n) / 3; // rubber band at the ends
         DG.pos = p;
-      } else if (g.axis === 'x' && DG.pull) DG.pull.dx = dx;
+      } else if (g.axis === 'pull' && DG.pull) DG.pull.dx = mx;
     });
     const end = (e) => {
       const g = DG.drag; if (!g) return;
@@ -372,9 +389,11 @@
         } else go(Math.round(DG.pos));
         return;
       }
-      if (g.axis === 'y') {
-        const v = (y1 - y0) / ms / per();
-        go(Math.round(DG.pos + v * 260)); // a flick carries on, then settles on a record
+      if (g.axis === 'y' || g.axis === 'x') {
+        const v = (g.axis === 'y' ? y1 - y0 : x0 - x1) / ms / per(); // records per ms
+        if (performance.now() - t1 > 80 || Math.abs(v) < 0.004) { go(Math.round(DG.pos)); return; } // let go without a flick
+        DG.coast = Math.max(-0.12, Math.min(0.12, v));
+        kick();
         return;
       }
       const P = DG.pull; if (!P) return;
@@ -388,19 +407,16 @@
     let wheelT = 0;
     stage.addEventListener('wheel', (e) => {
       e.preventDefault();
-      if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.5 && Math.abs(e.deltaX) > 12) {
-        clearTimeout(wheelT);
-        if (!DG.pull) pullOut(Math.round(DG.pos), Math.sign(e.deltaX));
-        return;
-      }
-      DG.pos = Math.max(0, Math.min(DG.list.length - 1, DG.pos - e.deltaY / per() / 1.5));
+      DG.coast = 0;
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : -e.deltaY;
+      DG.pos = Math.max(0, Math.min(DG.list.length - 1, DG.pos + d / per() / 1.5));
       DG.target = DG.pos;
       kick();
       clearTimeout(wheelT);
       wheelT = setTimeout(() => go(Math.round(DG.pos)), 120);
     }, { passive: false });
     $('.cf-close', root).onclick = () => { if (!$('.dg-sheet', root).hidden) closeSheet(); else { close(); APP.setMode('list'); } };
-    $('.dg-tray', root).onclick = () => (pile.length ? openSheet() : toast('Swipe a record left or right to pull it out of the crate'));
+    $('.dg-tray', root).onclick = () => (pile.length ? openSheet() : toast('Swipe the front cover left or right to pull it out of the crate'));
     $('.dg-sheet', root).addEventListener('click', (e) => {
       if (e.target === e.currentTarget || e.target.closest('.dg-done')) return closeSheet();
       const chip = e.target.closest('.dg-chip');
