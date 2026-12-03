@@ -102,13 +102,13 @@
     DG.W = stage.clientWidth; DG.H = stage.clientHeight;
     const side = DG.W > DG.H * 1.3; // a phone on its side: smaller cover, so the spines still show
     DG.C = Math.round(Math.max(150, Math.min(DG.W - 56, DG.H * (side ? 0.5 : 0.46), 360)));
-    DG.T = DG.C < 220 ? 27 : 30;
+    DG.T = DG.C < 220 ? 15 : 17; // about as thin as a real sleeve's edge, still readable
     root.style.setProperty('--dg-c', DG.C + 'px');
     root.style.setProperty('--dg-t', DG.T + 'px');
     // The cover sits low, with the records still to come stacked above it and a few you've passed below
     DG.Y0 = Math.round(DG.H - DG.C - (DG.T * 2.2 + 18));
   }
-  const G1 = () => DG.T + 10, G2 = () => DG.T + 3;
+  const G1 = () => DG.T + 12, G2 = () => DG.T + 2;
   function place(d) {
     const { C, T, Y0 } = DG;
     let y, a, s = 1;
@@ -140,13 +140,13 @@
     const want = Math.max(-14, Math.min(14, DG.vel * 900));
     DG.lean += (want - DG.lean) * (1 - Math.exp(-dt / 70));
     const P = DG.pull;
-    if (P && !P.drag) {
+    if (P && !P.drag && !P.fly) {
       const to = P.out ? P.to : 0;
       P.dx += (to - P.dx) * (1 - Math.exp(-dt / (P.out ? 55 : 80)));
       if (P.out && Math.abs(P.to - P.dx) < 4) { landed(P); }
       else if (!P.out && P.back == null && Math.abs(P.dx) < 0.5) DG.pull = null;
     }
-    if (P && P.back != null) { P.back = Math.min(1, P.back + dt / 260); if (P.back >= 1) DG.pull = null; }
+    if (P && P.back != null && !P.fly) { P.back = Math.min(1, P.back + dt / 260); if (P.back >= 1) DG.pull = null; }
     render();
     const busy = DG.drag || DG.pos !== DG.target || Math.abs(DG.lean) > 0.05 || Math.abs(DG.vel) > 1e-5 || DG.pull;
     DG.raf = busy ? requestAnimationFrame(tick) : 0;
@@ -172,7 +172,7 @@
       if (y < -DG.T * 1.5) op = 0;
       if (P && P.i === i) {
         pre = `translate3d(${P.dx.toFixed(1)}px,${(-Math.abs(P.dx) * 0.06).toFixed(1)}px,0) rotateZ(${(P.dx * 0.025).toFixed(2)}deg) `;
-        if (P.back != null) op = P.back;
+        if (P.fly) op = 0; else if (P.back != null) op = P.back;
       }
       c.style.visibility = op <= 0 ? 'hidden' : '';
       c.style.opacity = op < 1 ? op.toFixed(3) : '';
@@ -197,25 +197,55 @@
   function pullOut(i, dir) {
     const r = DG.list[i];
     if (!r) return;
-    DG.pull = { i, dx: DG.pull && DG.pull.i === i ? DG.pull.dx : 0, drag: false, out: true, to: dir * (DG.W * 0.5 + DG.C), back: null };
+    DG.pull = { i, dx: DG.pull && DG.pull.i === i ? DG.pull.dx : 0, drag: false, out: true, to: dir * Math.min(DG.C * 0.62, DG.W * 0.5 - 10), back: null };
     kick();
   }
+  // Pulled half out of the row, the record then lifts away and drops onto the pile at the bottom
   function landed(P) {
     const r = DG.list[P.i];
-    P.out = false; P.dx = 0; P.back = 0; // it slides out, then fades back into its place in the crate
-    if (!r) return;
-    if (pulled(r)) toast('Already in your pile');
-    else {
-      const k = pickTrack(r);
-      pile.push({ id: r.id, k });
-      savePile();
-      const s = DG.slots.find((c) => c.dataset.i === String(P.i));
-      if (s) s.classList.add('pulled');
+    P.out = false;
+    if (!r) { DG.pull = null; return; }
+    if (pulled(r)) { toast('Already in your pile'); P.out = false; return; } // slides back into the row
+    const slot = DG.slots.find((c) => c.dataset.i === String(P.i));
+    pile.push({ id: r.id, k: pickTrack(r) });
+    savePile();
+    if (navigator.vibrate) navigator.vibrate(12);
+    const done = () => {
+      if (slot) slot.classList.add('pulled');
       paintTray(true);
-      if (navigator.vibrate) navigator.vibrate(12);
-    }
-    DG.shown = -1;
+      P.fly = false; P.dx = 0; P.back = 0; // the spine fades back in its place, marked as pulled
+      DG.shown = -1; kick();
+    };
+    if (!slot) return done();
+    flyToPile(slot, r).then(done);
+    P.fly = true;
   }
+  function flyToPile(slot, r) {
+    const face = $('.dg-face', slot).getBoundingClientRect(), edge = $('.dg-edge', slot).getBoundingClientRect();
+    // a spine pulled straight from the row lifts as a cover the width of the spine
+    const from = face.height > 60 ? face : { left: edge.left, top: edge.top - edge.width / 2, width: edge.width, height: edge.width };
+    const tray = $('.dg-tray', root), stack = $('.dg-stack', tray);
+    const tb = (stack || tray).getBoundingClientRect();
+    const size = 38, tx = stack && pile.length < 5 ? tb.right - 16 : stack ? tb.right - size : tb.left + 14, ty = tb.top + (tb.height - size) / 2;
+    const el = document.createElement('div');
+    el.className = 'dg-fly';
+    const url = APP.cover(r);
+    el.innerHTML = url ? `<img src="${esc(url)}" alt="">` : '';
+    el.style.background = `hsl(${hue(r.id)} 28% 34%)`;
+    Object.assign(el.style, { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px' });
+    root.appendChild(el);
+    const s1 = size / from.width, dx = tx - from.left, dy = ty - from.top;
+    const midX = dx * 0.45, midY = Math.min(dy * 0.25, -30);
+    const t = (x, y, sc, rot) => `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${rot}deg) scale(${sc.toFixed(4)})`;
+    const a = el.animate([
+      { transform: t(0, 0, 1, (P0rot(slot))), offset: 0 },
+      { transform: t(midX, midY, Math.max(s1, 0.55), dx > 0 ? 6 : -6), offset: 0.4, easing: 'cubic-bezier(.4,0,.6,1)' },
+      { transform: t(dx, dy, s1, -4), offset: 1 },
+    ], { duration: 680, delay: 90, easing: 'cubic-bezier(.3,.1,.3,1)', fill: 'forwards' });
+    el.style.transformOrigin = '0 0';
+    return new Promise((ok) => { a.onfinish = () => { el.remove(); ok(); }; a.oncancel = a.onfinish; });
+  }
+  const P0rot = (slot) => { const m = /rotateZ\((-?[\d.]+)deg\)/.exec(slot.style.transform); return m ? +m[1] : 0; };
   function paintTray(bump) {
     const t = $('.dg-tray', root), recs = byId();
     pile = pile.filter((p) => recs.has(p.id));
@@ -297,7 +327,7 @@
 
   // ---------- touch ----------
   function wire() {
-    const per = () => DG.T + 22; // finger travel for one record
+    const per = () => 34; // finger travel for one record
     stage.addEventListener('pointerdown', (e) => {
       if (e.button) return;
       stage.setPointerCapture(e.pointerId);
