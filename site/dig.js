@@ -49,23 +49,73 @@
       <div class="dg-sheet" hidden><div class="dg-sheet-in" role="dialog" aria-label="Pulled records"></div></div>`;
     document.body.appendChild(root);
     stage = $('.dg-stage', root);
-    stage.innerHTML = Array.from({ length: POOL }, () => `<div class="dg-rec"><div class="dg-edge"><span class="dg-e-t"><b></b><span></span></span><small></small><i class="dg-dot"></i></div><div class="dg-face"><img alt="" decoding="async" draggable="false"><i class="dg-shade"></i></div></div>`).join('');
+    stage.innerHTML = Array.from({ length: POOL }, () => `<div class="dg-rec"><div class="dg-edge"><canvas></canvas><i class="dg-dot"></i></div><div class="dg-face"><img alt="" decoding="async" draggable="false"><i class="dg-shade"></i></div></div>`).join('');
     DG.slots = [...stage.children];
     // each slot keeps handles on its parts and the last values written, so a frame only touches what changed
-    DG.slots.forEach((c) => { c._img = $('img', c); c._edge = $('.dg-edge', c); c._a = $('.dg-e-t b', c); c._t = $('.dg-e-t span', c); c._c = $('small', c); c._sh = $('.dg-shade', c); c._w = {}; });
+    DG.slots.forEach((c) => { c._img = $('img', c); c._edge = $('.dg-edge', c); c._cv = $('canvas', c); c._sh = $('.dg-shade', c); c._w = {}; });
     wire();
   }
+  // Each spine is drawn once into a small bitmap, like the covers in Crate mode. Live text, shadows and a blown-up
+  // background image on two dozen moving 3D layers made iPhones redraw every spine on every frame.
+  const thumbs = new Map(); // url -> Image, shared by the spines
+  function thumbImg(url, then) {
+    let im = thumbs.get(url);
+    if (!im) { im = new Image(); im.decoding = 'async'; im.src = url; thumbs.set(url, im); }
+    if (im.complete && im.naturalWidth) return im;
+    im.addEventListener('load', then, { once: true });
+    return null;
+  }
+  function fit(ctx, text, max) {
+    if (ctx.measureText(text).width <= max) return text;
+    let lo = 0, hi = text.length;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ctx.measureText(text.slice(0, m) + '…').width <= max) lo = m; else hi = m - 1; }
+    return lo ? text.slice(0, lo).trimEnd() + '…' : '';
+  }
+  function drawSpine(c, r) {
+    const cv = c._cv, W = DG.C, H = DG.T, px = Math.min(3, window.devicePixelRatio || 1);
+    if (cv.width !== Math.round(W * px) || cv.height !== Math.round(H * px)) { cv.width = Math.round(W * px); cv.height = Math.round(H * px); }
+    const g = cv.getContext('2d');
+    g.setTransform(px, 0, 0, px, 0, 0);
+    g.fillStyle = `hsl(${hue(r.id)} 28% 30%)`;
+    g.fillRect(0, 0, W, H);
+    // the spine takes its colour from a blown-up corner of the artwork, like a sleeve printed in the same colours
+    const url = r.thumb && !/spacer\.gif/.test(r.thumb) ? r.thumb : APP.cover(r);
+    const im = url && thumbImg(url, () => { if (c.dataset.id === String(r.id)) drawSpine(c, r); });
+    if (im) {
+      const k = 14, sw = im.naturalWidth / k, sh = Math.min(im.naturalHeight, sw * H / W);
+      const sx = (im.naturalWidth - sw) * (0.5 + jitter(r.id) * 0.35), sy = (im.naturalHeight - sh) * (0.5 + jitter(r.id + 7) * 0.35);
+      try { g.drawImage(im, sx, sy, sw, sh, 0, 0, W, H); } catch { /* keep the plain colour */ }
+    }
+    const sh = g.createLinearGradient(0, 0, W, 0);
+    sh.addColorStop(0, 'rgba(0,0,0,.55)'); sh.addColorStop(0.3, 'rgba(0,0,0,.3)'); sh.addColorStop(0.7, 'rgba(0,0,0,.3)'); sh.addColorStop(1, 'rgba(0,0,0,.55)');
+    g.fillStyle = sh; g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(0, 0, W, 0.75);
+    g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, H - 0.75, W, 0.75);
+    const font = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif';
+    const fs = Math.max(8, Math.round(H * 0.62)), y = H / 2 + 0.5, pad = 9;
+    g.textBaseline = 'middle';
+    g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 2; g.shadowOffsetY = 1;
+    const cat = r.labels[0]?.catno && r.labels[0].catno !== 'none' ? r.labels[0].catno : r.year ? String(r.year) : '';
+    let right = W - pad - (c.classList.contains('pulled') ? 12 : 0);
+    if (cat && W > 230) {
+      g.font = `500 ${fs - 1}px ${font}`; g.fillStyle = 'rgba(255,255,255,.7)';
+      const t = fit(g, cat, W * 0.3);
+      g.textAlign = 'right'; g.fillText(t, right, y);
+      right -= g.measureText(t).width + 10;
+    }
+    g.textAlign = 'left';
+    g.font = `700 ${fs}px ${font}`; g.fillStyle = '#fff';
+    const a = fit(g, (r.artist || '').toUpperCase(), (right - pad) * 0.55);
+    g.fillText(a, pad, y);
+    const ax = pad + g.measureText(a).width + 7;
+    g.font = `400 ${fs + 1}px ${font}`; g.fillStyle = 'rgba(255,255,255,.92)';
+    g.fillText(fit(g, r.title || '', right - ax), ax, y);
+  }
   function paintSlot(c, r) {
-    const url = APP.cover(r), thumb = r.thumb && !/spacer\.gif/.test(r.thumb) ? r.thumb : url;
     c._img.removeAttribute('src'); c.dataset.cv = ''; // the big cover loads only once the record comes near the front (render)
-    const e = c._edge;
-    // The spine takes its colour from a blown-up corner of the artwork, like a sleeve printed in the same colours
-    e.style.backgroundImage = thumb ? `url("${thumb.replace(/"/g, '%22')}")` : '';
-    e.style.backgroundColor = `hsl(${hue(r.id)} 28% 30%)`;
-    e.style.backgroundPosition = `${50 + jitter(r.id) * 35}% ${50 + jitter(r.id + 7) * 35}%`;
-    c._a.textContent = r.artist; c._t.textContent = r.title;
-    c._c.textContent = r.labels[0]?.catno && r.labels[0].catno !== 'none' ? r.labels[0].catno : r.year || '';
+    c.dataset.id = r.id;
     c.classList.toggle('pulled', pulled(r));
+    drawSpine(c, r);
   }
   // write a style only when it changed: most of a frame's cost was rewriting the same values on every record
   const put = (c, k, v, set) => { if (c._w[k] !== v) { c._w[k] = v; set(v); } };
@@ -115,7 +165,7 @@
     let y, a, s = 1;
     if (d >= 0) {
       if (d <= 1) y = Y0 - G1() * d;
-      else { s = Math.max(0.72, 1 - 0.022 * (d - 1)); y = Y0 - G1() - (d - 1) * G2() * (1 - 0.011 * (d - 1)); }
+      else { y = Y0 - G1() - (d - 1) * G2() * (1 - 0.011 * (d - 1)); }
     } else {
       const u = -d;
       y = u <= 1 ? Y0 + (C + 10 + T) * u : Y0 + C + 10 + T + (u - 1) * (T + 5);
@@ -176,7 +226,7 @@
       put(c, 'v', op <= 0 ? 'hidden' : '', (v) => (c.style.visibility = v));
       put(c, 'o', op < 1 ? op.toFixed(2) : '', (v) => (c.style.opacity = v));
       put(c, 'z', String((P && P.i === i ? 2000 : 1000) - Math.round(Math.abs(d) * 20) + (d > 0 ? 1 : 0)), (v) => (c.style.zIndex = v));
-      const tf = `${pre}translate3d(${jx.toFixed(1)}px,${y.toFixed(1)}px,0) perspective(1100px) rotateX(${(Math.abs(d) >= 1.35 && !(P && P.i === i) ? lean : a + lean).toFixed(2)}deg) rotateZ(${jr.toFixed(2)}deg) scale(${s.toFixed(4)})`;
+      const tf = `${pre}translate3d(${jx.toFixed(1)}px,${y.toFixed(1)}px,0) perspective(1100px) rotateX(${(Math.abs(d) >= 1.35 && !(P && P.i === i) ? lean : a + lean).toFixed(2)}deg) rotateZ(${jr.toFixed(2)}deg)`;
       put(c, 't', tf, (v) => (c.style.transform = v));
       // Records standing edge-on further back are drawn as a flat spine: one layer each instead of a 3D box,
       // which is what keeps a long riffle as light as Crate mode
@@ -434,7 +484,7 @@
       if (e.key === 'Enter') APP.openRecord(DG.list[Math.round(DG.pos)]);
       if (e.key === 'Escape') { close(); APP.setMode('list'); }
     });
-    window.addEventListener('resize', () => { if (isOpen()) { measure(); render(); } });
+    window.addEventListener('resize', () => { if (isOpen()) { measure(); DG.slots.forEach((c) => { c.dataset.i = ''; c._w = {}; }); render(); } });
   }
 
   // Records or Tracks re-filtered while Dig is up: follow the new list
