@@ -128,29 +128,15 @@
 
   // ---------- motion ----------
   function kick() { if (!DG.raf) { DG.last = DG.prev = performance.now(); DG.raf = requestAnimationFrame(tick); } }
-  // Every move is one critically damped spring that keeps the finger's speed: a flick glides out and lands exactly on
-  // a record with no change of pace in between (the same feel as Crate mode, which glides to its record)
-  function go(i, w) { DG.w = w || 1 / 85; DG.target = Math.max(0, Math.min(DG.list.length - 1, i)); kick(); }
-  function fling(v) { // v: records per ms
-    const W = 1 / 260, n = DG.list.length - 1;
-    DG.sv = v;
-    go(Math.max(0, Math.min(n, Math.round(DG.pos + v / W))), W); // where friction alone would stop it, rounded to a record
-  }
+  // Same feel as Crate mode: the record in front follows the finger, a flick carries on by how fast you let go,
+  // and the crate glides to the record it lands on and eases to a stop (Crate's own constants)
+  function go(i) { DG.target = Math.max(0, Math.min(DG.list.length - 1, i)); kick(); }
   function tick(now) {
     const dt = Math.max(1, Math.min(64, now - DG.last)); DG.last = now;
-    const before = DG.pos;
     if (!DG.drag && DG.pos !== DG.target) {
-      const w = DG.w || 1 / 85;
-      // exact step of x'' = -w²(x - target) - 2w x', so it can't overshoot or wobble at any frame rate
-      const x0 = DG.pos - DG.target, v0 = DG.sv || 0, e = Math.exp(-w * dt), c2 = v0 + w * x0;
-      DG.pos = DG.target + (x0 + c2 * dt) * e;
-      DG.sv = (c2 - w * (x0 + c2 * dt)) * e;
-      if (Math.abs(DG.pos - DG.target) < 0.0008 && Math.abs(DG.sv) < 0.00005) { DG.pos = DG.target; DG.sv = 0; }
+      const d = DG.target - DG.pos;
+      DG.pos = Math.abs(d) < 0.002 ? DG.target : DG.pos + d * (1 - Math.exp(-dt / 105));
     }
-    DG.vel += ((DG.pos - before) / dt - DG.vel) * 0.35;
-    // The spines lean the way you riffle, then settle back upright
-    const want = Math.max(-14, Math.min(14, DG.vel * 900));
-    DG.lean += (want - DG.lean) * (1 - Math.exp(-dt / 70));
     const P = DG.pull;
     if (P && !P.drag && !P.fly) {
       const to = P.out ? P.to : 0;
@@ -160,9 +146,8 @@
     }
     if (P && P.back != null && !P.fly) { P.back = Math.min(1, P.back + dt / 260); if (P.back >= 1) DG.pull = null; }
     render();
-    const busy = DG.drag || DG.pos !== DG.target || Math.abs(DG.lean) > 0.05 || Math.abs(DG.vel) > 1e-5 || DG.pull;
+    const busy = DG.drag || DG.pos !== DG.target || DG.pull;
     DG.raf = busy ? requestAnimationFrame(tick) : 0;
-    if (!busy) DG.lean = DG.vel = 0;
   }
   function render() {
     const n = DG.list.length, base = Math.round(DG.pos), P = DG.pull;
@@ -179,7 +164,7 @@
       put(c, 'sh', (Math.round(k * 40) / 40 * 0.75).toFixed(3), (v) => (c._sh.style.opacity = v)); // a cover turned away from the light goes dark
       // Spines far back only need their edge: loading every cover while you riffle is what made flicking stutter
       if (Math.abs(d) < 2.5 && !c.dataset.cv) { const u = APP.cover(DG.list[i]); c.dataset.cv = '1'; if (u) c._img.src = u; }
-      const lean = Math.abs(d) > 0.5 ? DG.lean * Math.min(1, Math.abs(d) - 0.5) : 0;
+      const lean = 0;
       const jx = jitter(id) * 3 * Math.min(1, Math.abs(d)), jr = jitter(id + 3) * 0.7 * Math.min(1, Math.abs(d));
       let pre = '', op = 1;
       if (d < -2.2) op = Math.max(0, 3.2 - -d);
@@ -350,13 +335,13 @@
 
   // ---------- touch ----------
   function wire() {
-    const per = () => 30; // finger travel for one record
+    // finger travel for one record: the cover in front moves about twice as far as the finger, like the covers in Crate mode
+    const per = () => Math.max(90, DG.C * 0.48);
     stage.addEventListener('pointerdown', (e) => {
       if (e.button) return;
       stage.setPointerCapture(e.pointerId);
       const hit = e.target.closest('.dg-rec');
       DG.drag = { x: e.clientX, y: e.clientY, pos: DG.pos, axis: null, moved: 0, t0: performance.now(), hit: hit && hit.dataset.i !== '' ? +hit.dataset.i : null, s: [[performance.now(), e.clientX, e.clientY]] };
-      DG.sv = 0;
       DG.target = DG.pos;
       kick();
     });
@@ -399,9 +384,9 @@
         return;
       }
       if (g.axis === 'y' || g.axis === 'x') {
-        const v = (g.axis === 'y' ? y1 - y0 : x0 - x1) / ms / per(); // records per ms
-        if (performance.now() - t1 > 80 || Math.abs(v) < 0.003) { DG.sv = 0; go(Math.round(DG.pos)); return; } // let go without a flick
-        fling(Math.max(-0.1, Math.min(0.1, v)));
+        const v = (g.axis === 'y' ? y1 - y0 : x0 - x1) / ms; // finger speed, px per ms
+        // like Crate: a flick carries on about 5 records per px/ms of finger speed, then settles on a record
+        go(Math.round(DG.pos + (performance.now() - t1 > 80 ? 0 : v * 5)));
         return;
       }
       const P = DG.pull; if (!P) return;
@@ -415,7 +400,6 @@
     let wheelT = 0;
     stage.addEventListener('wheel', (e) => {
       e.preventDefault();
-      DG.sv = 0;
       const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : -e.deltaY;
       DG.pos = Math.max(0, Math.min(DG.list.length - 1, DG.pos + d / per() / 1.5));
       DG.target = DG.pos;
