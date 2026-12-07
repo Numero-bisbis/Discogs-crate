@@ -24,21 +24,11 @@
 .dg-shade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
 .dg-edge {
   position: absolute; left: 0; right: 0; bottom: 100%; height: var(--dg-t); transform-origin: 50% 100%; transform: rotateX(90deg);
-  display: flex; align-items: center; gap: 7px; padding: 0 9px; border-radius: 2px 2px 1px 1px; overflow: hidden;
-  background-size: 1400% auto; background-repeat: no-repeat; color: #fff;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), inset 0 -1px 0 rgb(0 0 0 / .45), inset 0 0 0 .5px rgb(255 255 255 / .08);
+  border-radius: 2px 2px 1px 1px; overflow: hidden; background: #333;
 }
-/* a shade over the artwork colour, darker at the ends like a sleeve's printed spine, keeps the text readable */
-.dg-edge::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(0 0 0 / .55), rgb(0 0 0 / .28) 30%, rgb(0 0 0 / .28) 70%, rgb(0 0 0 / .55)); }
-.dg-edge > * { position: relative; }
-.dg-e-t { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  text-shadow: 0 1px 2px rgb(0 0 0 / .6); font-size: 9.5px; line-height: 1; }
-.dg-e-t b { font-weight: 700; letter-spacing: .06em; text-transform: uppercase; font-size: 8.5px; flex: none; max-width: 58%; overflow: hidden; text-overflow: ellipsis; }
-.dg-e-t span { overflow: hidden; text-overflow: ellipsis; opacity: .92; }
-.dg-edge small { flex: none; font-size: 8px; letter-spacing: .04em; opacity: .7; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgb(0 0 0 / .6); }
-.dg-dot { display: none; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent, #5e5ce6); box-shadow: 0 0 0 2px rgb(0 0 0 / .35); }
+.dg-edge canvas { display: block; width: 100%; height: 100%; }
+.dg-dot { display: none; position: absolute; right: 7px; top: 50%; margin-top: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent, #5e5ce6); box-shadow: 0 0 0 2px rgb(0 0 0 / .35); }
 .dg-rec.pulled .dg-dot { display: block; }
-@media (max-width: 380px) { .dg-edge small { display: none; } }
 
 /* Under the crate: what you're on, and the pile */
 .dg-foot { position: relative; z-index: 2; padding: 2px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
