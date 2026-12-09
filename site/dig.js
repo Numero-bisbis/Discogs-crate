@@ -126,6 +126,7 @@
     const list = APP.list();
     if (!list.length) { toast('Nothing to dig through. Clear a filter or the search.'); APP.modeChanged(); return; }
     const same = DG.list === list;
+    pile = store.get('digPile', []); // the Feed view keeps records into the same pile
     DG.list = list;
     root.hidden = false;
     document.body.classList.add('crate-on', 'dig-on');
@@ -490,5 +491,7 @@
   // Records or Tracks re-filtered while Dig is up: follow the new list
   function refresh() { if (isOpen() && APP.list() !== DG.list) { DG.list = []; open(); } }
 
-  window.CrateDig = { open, close, isOpen, refresh };
+  // the Feed view's Pile button: Dig with the pile sheet up
+  function openPile() { if (isOpen()) { paintTray(); openSheet(); } }
+  window.CrateDig = { open, close, isOpen, refresh, openPile };
 })();

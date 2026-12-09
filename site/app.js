@@ -1598,6 +1598,7 @@
           const m = sideMode();
           if (m === 'crate') openCrate(); else if (m === 'decks' && window.CrateDecks) window.CrateDecks.open();
           else if (m === 'dig' && window.CrateDig) window.CrateDig.open();
+          else if (m === 'feed' && window.CrateFeed) window.CrateFeed.open();
         }
       } else if (!el.hidden) closeCrate();
     };
@@ -1614,10 +1615,12 @@
     ['decks', 'Decks', '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="4.5"/><circle cx="17" cy="12" r="4.5"/><circle cx="7" cy="12" r=".6" fill="currentColor"/><circle cx="17" cy="12" r=".6" fill="currentColor"/></svg>', 'Two turntables and a mixer for the previews. Turning the phone sideways opens them.'],
     // Experimental (dig.js): the records' spines in a row, flipped through like a real crate, pulled out sideways into a pile
     ['dig', 'Dig', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5h14M5 9h14"/><rect x="5" y="12.5" width="14" height="7.5" rx="1.2"/></svg>', 'Experimental: flip through the spines like a real crate and swipe a record sideways to pull it out for a mix or a playlist.'],
+    // Experimental (feed.js): one record per screen, swiped up like a reels feed, its tracks playing as stories
+    ['feed', 'Feed', '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.8" width="12" height="18.4" rx="2.6"/><path d="M10.5 9.3v5.4l4.3-2.7z" fill="currentColor"/></svg>', 'Experimental: scroll your records like a reels feed. Each one plays its tracks as stories; double-tap to keep it.'],
   ];
   // What sideways opens until you pick one: Crate on Records (the list if you'd chosen Grid before), Decks on Tracks.
   const sideMode = () => store.get('sideMode', null) || (view === 'tracks' ? 'decks' : store.get('crateSideways', true) ? 'crate' : 'list');
-  const currentMode = () => (window.CrateDig && window.CrateDig.isOpen() ? 'dig' : !$('#crate').hidden ? 'crate' : document.body.classList.contains('decks-on') ? 'decks' : 'list');
+  const currentMode = () => (window.CrateFeed && window.CrateFeed.isOpen() ? 'feed' : window.CrateDig && window.CrateDig.isOpen() ? 'dig' : !$('#crate').hidden ? 'crate' : document.body.classList.contains('decks-on') ? 'decks' : 'list');
   function viewSwitch(cls = '') {
     const cur = currentMode();
     return `<div class="vswitch ${cls}" role="group" aria-label="View">${MODES.map(([m, n, svg, why]) =>
@@ -1629,11 +1632,13 @@
   }
   function setMode(m) {
     store.set('sideMode', m);
-    const D = window.CrateDecks, G = window.CrateDig;
+    const D = window.CrateDecks, G = window.CrateDig, F = window.CrateFeed;
     if (m !== 'dig' && G) G.close();
+    if (m !== 'feed' && F) F.close();
     if (m === 'crate') { if (D) D.close(); openCrate(); }
     else if (m === 'decks') { closeCrate(); if (D) D.open(); }
     else if (m === 'dig') { closeCrate(); if (D) D.close(); if (G) G.open(); }
+    else if (m === 'feed') { closeCrate(); if (D) D.close(); if (F) F.open(); }
     else { closeCrate(); if (D) D.close(); }
     syncSwitches();
   }
@@ -2721,13 +2726,14 @@
   window.CrateApp = {
     ctx: () => blCtx(), load: (k) => blLoad(k), track: (k) => trackObj(k), tracks: () => TRACKS, mix: () => currentMix(),
     viewSwitch: (c) => viewSwitch(c), modeChanged: () => syncSwitches(), modeViews: MODE_VIEWS,
-    view: () => view, busy: () => $('#drawer').classList.contains('open') || !$('#crate').hidden || !!(window.CrateDig && window.CrateDig.isOpen()),
+    view: () => view, busy: () => $('#drawer').classList.contains('open') || !$('#crate').hidden || !!(window.CrateDig && window.CrateDig.isOpen()) || !!(window.CrateFeed && window.CrateFeed.isOpen()),
     // what the Dig view (dig.js) borrows
     list: () => (view === 'tracks' ? trackRecs : recordList), setMode: (m) => setMode(m), spOn: () => spOn(),
     blend: (keys, name) => blPlay(keys, name), videos: (keys, name) => ybPlay(keys, name), spotify: (keys) => spPlay(keys.filter((k) => byKey.has(k))),
     saveMix: (keys) => { const m = newMix(); m.tracks = keys.filter((k) => byKey.has(k)); saveUser(); if (view === 'mixes') renderMixes(); return m; },
     stopPlayer: () => { if (playing) closePlayer(); },
     releases: () => DATA.releases, openRecord: (r) => r && openRecord(r),
+    preview: async (k) => (byKey.has(k) ? findPreview(byKey.get(k)) : null),
     raw: (k) => byKey.get(k), eff: (k) => eff(byKey.get(k)), heard: (k, v) => setHeard(k, v), srcName: (s) => (SRC[s] || SRC.pending)[0],
     pitchRange: () => settings.pitchRange || 8, cover: (r) => coverUrl(r), relation: (a, b) => C.camRelation(a, b), norm, esc, toast,
   };
