@@ -73,6 +73,8 @@ def main():
             "year": rel.get("year") or bi.get("year") or None,
             "labels": [{"name": l.get("name"), "catno": l.get("catno")} for l in bi.get("labels") or []],
             "format": format_label(bi.get("formats")),
+            # the free-text edition notes on each format ("Orange Translucent", "Blue / White Marble"…): Feed colours the vinyl from them
+            "edition": "; ".join(f["text"].strip() for f in bi.get("formats") or [] if (f.get("text") or "").strip()),
             "genres": bi.get("genres") or [], "styles": bi.get("styles") or [],
             "country": rel.get("country"),
             "cover": bi.get("cover_image"), "thumb": bi.get("thumb"),
