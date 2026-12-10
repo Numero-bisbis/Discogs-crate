@@ -1,9 +1,10 @@
 """Combine the collection, release details and BPM/key cache into site/data.json."""
+import shutil
 from datetime import datetime, timezone
 
 import numpy as np
 
-from common import DATA, ROOT, join_artists, load_json, save_json
+from common import DATA, ROOT, discogs_account, join_artists, load_json, save_json, synced_for
 from tracks import iter_tracks
 from value import write_site as write_value
 from videos import match as match_videos
@@ -45,8 +46,30 @@ def sound_profiles(releases):
     return {k: {"v": [round(float(a) * 100) for a in row], **extra[k]} for k, row in zip(keys, y)}
 
 
+def publish_setup(account):
+    """A new copy still holds the data of the Crate it was copied from until its first sync. Publish an
+    empty Crate that says how to finish setting up, never someone else's records, prices or mixes."""
+    print(f"Not synced for {account} in this repository yet: publishing an empty Crate" if account
+          else "No Discogs account set yet: publishing the set-up message")
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    save_json(ROOT / "site" / "data.json", {"generated": None, "username": account or None,
+                                            "setup": "syncing" if account else "account", "releases": []}, compact=True)
+    save_json(ROOT / "site" / "value.json", {"currency": None, "since": None, "points": [], "records": {}}, compact=True)
+    (ROOT / "site" / "user" / "state.json").unlink(missing_ok=True)
+    print(f"built empty site at {now}")
+
+
 def main():
+    account = discogs_account()
+    if not synced_for(account):
+        publish_setup(account)
+        return
     collection = load_json(DATA / "collection.json", {"items": [], "folders": {}})
+    # Saved edits and mixes (user/state.json) go out with the site so every device starts from them.
+    state = ROOT / "user" / "state.json"
+    if state.exists():
+        (ROOT / "site" / "user").mkdir(parents=True, exist_ok=True)
+        shutil.copy(state, ROOT / "site" / "user" / "state.json")
     audio = load_json(DATA / "audio.json", {})
     releases = []
     for it in collection["items"]:

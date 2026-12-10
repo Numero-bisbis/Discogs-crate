@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Set up your own Crate</title>
+<link rel="icon" type="image/png" sizes="192x192" href="icons/crate-192.png">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<style>
+:root {
+  --bg: #000; --panel: #1c1c1e; --fill: rgb(118 118 128 / .24); --panel3: #3a3a3c;
+  --sep: #38383a; --text: #fff; --muted: #98989f; --faint: #636366; --accent: #8a8dff; --good: #30d158;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f2f2f7; --panel: #fff; --fill: rgb(118 118 128 / .12); --panel3: #dcdce1;
+    --sep: #d8d8dc; --text: #000; --muted: #6c6c70; --faint: #aeaeb2; --accent: #5856d6; --good: #248a3d;
+    color-scheme: light;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body {
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  padding: max(24px, env(safe-area-inset-top)) 16px max(40px, env(safe-area-inset-bottom));
+}
+main { max-width: 620px; margin: 0 auto; }
+a { color: var(--accent); text-decoration: none; }
+header { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+header img { width: 44px; height: 44px; border-radius: 10px; }
+h1 { font-size: 26px; line-height: 1.15; margin: 0; letter-spacing: -.01em; }
+.lead { color: var(--muted); margin: 10px 0 22px; }
+h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 28px 4px 8px; }
+.card { background: var(--panel); border-radius: 12px; padding: 14px 16px; }
+.card + .card { margin-top: 10px; }
+label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+input {
+  font: inherit; width: 100%; background: var(--fill); color: var(--text); border: 0; border-radius: 8px; padding: 8px 10px;
+}
+input:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+input::placeholder { color: var(--faint); }
+.hint { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+ol.steps > li { counter-increment: step; position: relative; padding-left: 40px; }
+ol.steps > li::before {
+  content: counter(step); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--fill); color: var(--accent); font-weight: 600; font-size: 14px;
+}
+.step h3 { font-size: 16px; margin: 3px 0 4px; }
+.step p { margin: 0 0 6px; color: var(--muted); }
+.step p b, .step p code { color: var(--text); }
+code { background: var(--fill); padding: 1px 5px; border-radius: 4px; font-size: 13px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.btn {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 8px 14px; border-radius: 8px;
+  background: var(--text); color: var(--bg); font-weight: 600;
+}
+.btn:hover { opacity: .85; }
+.btn.alt { background: var(--fill); color: var(--accent); }
+.btn[aria-disabled="true"] { opacity: .35; pointer-events: none; }
+.copy { font: inherit; font-size: 13px; border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0 0 0 6px; }
+.done { color: var(--good); font-size: 13px; margin-left: 6px; }
+footer { color: var(--faint); font-size: 13px; margin-top: 32px; }
+@media (max-width: 420px) { .inputs { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header><img src="icons/crate-192.png" alt=""><h1>Set up your own Crate</h1></header>
+  <p class="lead">Crate turns your Discogs collection into a crate you can dig through and mix from: BPM, key, previews, mixes, collection value and more. Your own copy is free, runs on your own GitHub account and shows only your records. Setup takes about 10 minutes, on a phone or a computer.</p>
+
+  <h2>Before you start</h2>
+  <div class="card step">
+    <p>You need a free <b>GitHub</b> account (GitHub hosts your Crate for free). No account yet? <a href="https://github.com/signup" target="_blank" rel="noopener">Sign up here</a>, confirm your email, then come back to this page.</p>
+    <p>Your Discogs collection has to be visible: on Discogs open <a href="https://www.discogs.com/settings/privacy" target="_blank" rel="noopener">Settings › Privacy</a> and tick <b>Allow others to browse my collection</b>. (Want to keep it private? See the extras at the bottom.)</p>
+  </div>
+
+  <h2>Your names</h2>
+  <div class="card">
+    <div class="inputs">
+      <div><label for="gh">Your GitHub username</label><input id="gh" placeholder="e.g. maxdj" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <div><label for="dg">Your Discogs username</label><input id="dg" placeholder="e.g. max_records" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    </div>
+    <p class="hint">The buttons below fill in with your names. This page remembers them, so you can come back to it.</p>
+  </div>
+
+  <h2>4 steps</h2>
+  <div class="card">
+    <ol class="steps">
+      <li class="step">
+        <h3>Make your copy</h3>
+        <p>Keep the name <b>crate</b> and leave it <b>Public</b> (GitHub only hosts free sites from public repositories). Press <b>Create repository</b>.</p>
+        <a class="btn" target="_blank" rel="noopener" href="https://github.com/new?template_owner=Numero-bisbis&amp;template_name=Discogs-crate&amp;name=crate&amp;visibility=public&amp;description=My%20Discogs%20crate">Use this template</a>
+      </li>
+      <li class="step" style="margin-top:18px">
+        <h3>Turn on the website</h3>
+        <p>Under <b>Build and deployment</b>, change <b>Source</b> to <b>GitHub Actions</b>. That's all: it saves by itself.</p>
+        <a class="btn" data-href="/settings/pages" target="_blank" rel="noopener">Open Pages settings</a>
+      </li>
+      <li class="step" style="margin-top:18px">
+        <h3>Pull in your collection</h3>
+        <p>Press <b>Run workflow</b>. In the box, type your Discogs username <code id="dg-val">your Discogs username</code><button class="copy" data-copy-from="dg">Copy</button> and press the green <b>Run workflow</b>. You only do this once: Crate remembers it.</p>
+        <p>The first run takes up to an hour (a yellow dot means it's working, a green tick means done). BPM and key keep filling in over the next few nights.</p>
+        <a class="btn" data-href="/actions/workflows/sync.yml" target="_blank" rel="noopener">Open Sync collection</a>
+      </li>
+      <li class="step" style="margin-top:18px">
+        <h3>Open your Crate</h3>
+        <p>Your address is <code id="site-url">https://your-github-name.github.io/crate/</code>. On an iPhone open it in <b>Safari</b>, tap <b>Share › Add to Home Screen</b>, and Crate sits on your home screen like an app. It refreshes from Discogs by itself every night.</p>
+        <a class="btn" id="site" target="_blank" rel="noopener">Open my Crate</a>
+      </li>
+    </ol>
+  </div>
+  <p class="hint" style="margin:10px 4px 0">On a phone, if GitHub hides a button, use the <b>aA</b> menu in Safari › <b>Request Desktop Website</b>.</p>
+
+  <h2>Optional extras</h2>
+  <div class="card step">
+    <h3>Refresh button, and edits on every device</h3>
+    <p>Gives you <b>Refresh from Discogs now</b> in Crate's Settings, and keeps your BPM/key fixes and mixes on all your devices (otherwise they stay in the browser you made them in). Create a fine-grained token: <b>Repository access › Only select repositories › crate</b>, then under <b>Permissions</b> set <b>Contents</b> and <b>Actions</b> to <b>Read and write</b>. Generate it, copy it, and paste it in Crate under <b>Settings › Sync edits across devices</b>.</p>
+    <a class="btn alt" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a GitHub token</a>
+  </div>
+  <div class="card step">
+    <h3>Collection value and private collections</h3>
+    <p>With a Discogs token, the Value tab shows Discogs' own minimum, median and maximum value and prices by condition, a private collection works, and syncing is twice as fast. On Discogs press <b>Generate new token</b> and copy it. Then add it to your copy as a secret: Name <code>DISCOGS_TOKEN</code><button class="copy" data-copy="DISCOGS_TOKEN">Copy</button>, Secret: the token.</p>
+    <a class="btn alt" href="https://www.discogs.com/settings/developers" target="_blank" rel="noopener">Get a Discogs token</a>
+    <a class="btn alt" data-href="/settings/secrets/actions/new" target="_blank" rel="noopener">Add the secret</a>
+  </div>
+  <div class="card step">
+    <h3>Full songs with Spotify</h3>
+    <p>With Spotify Premium, make your own free Spotify developer app and paste its Client ID in Crate. Crate's <b>Settings</b> tab walks you through it and shows the exact address to use.</p>
+    <a class="btn alt" href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify developer dashboard</a>
+  </div>
+  <div class="card step">
+    <h3>App updates</h3>
+    <p>Every night your copy picks up the latest Crate features and fixes. It never takes anyone else's records or mixes and never changes yours. To stop updates, add the variable <code>CRATE_AUTO_UPDATE</code> with the value <code>off</code>.</p>
+    <a class="btn alt" data-href="/actions/workflows/update-app.yml" target="_blank" rel="noopener">See update runs</a>
+  </div>
+
+  <footer>Data provided by Discogs. Crate isn't affiliated with Discogs, Spotify or GitHub.</footer>
+</main>
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const get = (k) => { try { return localStorage.getItem('crate.setup.' + k) || ''; } catch { return ''; } };
+  const put = (k, v) => { try { localStorage.setItem('crate.setup.' + k, v); } catch {} };
+  // Opened from a friend's own Crate (theirname.github.io), the GitHub name is already known.
+  const host = /^([^.]+)\.github\.io$/i.exec(location.hostname);
+  const own = host && host[1].toLowerCase() !== 'numero-bisbis' ? host[1] : '';
+  const REPO = (own && location.pathname.split('/').filter(Boolean)[0]) || 'crate';
+  $('#gh').value = get('gh') || own;
+  $('#dg').value = get('dg');
+
+  function render() {
+    const gh = $('#gh').value.trim().replace(/^@/, ''), dg = $('#dg').value.trim();
+    put('gh', gh); put('dg', dg);
+    document.querySelectorAll('[data-href]').forEach((a) => {
+      if (gh) { a.href = `https://github.com/${encodeURIComponent(gh)}/${REPO}${a.dataset.href}`; a.removeAttribute('aria-disabled'); }
+      else { a.removeAttribute('href'); a.setAttribute('aria-disabled', 'true'); }
+    });
+    const site = $('#site');
+    const url = `https://${(gh || 'your-github-name').toLowerCase()}.github.io/${REPO}/`;
+    $('#site-url').textContent = url;
+    if (gh) { site.href = url; site.removeAttribute('aria-disabled'); }
+    else { site.removeAttribute('href'); site.setAttribute('aria-disabled', 'true'); }
+    $('#dg-val').textContent = dg || 'your Discogs username';
+  }
+  $('#gh').addEventListener('input', render);
+  $('#dg').addEventListener('input', render);
+  render();
+
+  document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', async () => {
+    const text = b.dataset.copy || $('#' + b.dataset.copyFrom).value.trim();
+    if (!text) { $('#' + (b.dataset.copyFrom || 'dg')).focus(); return; }
+    try { await navigator.clipboard.writeText(text); } catch { return; }
+    const s = document.createElement('span'); s.className = 'done'; s.textContent = 'Copied';
+    b.after(s); setTimeout(() => s.remove(), 1500);
+  }));
+})();
+</script>
+</body>
+</html>

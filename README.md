@@ -32,15 +32,30 @@ Synced data is committed to `data/` so each run only does new work. Run it by ha
 - Preview analysis covers 30 seconds of what Deezer thinks is the track. Tempo is usually right but can come out at half or double. Key is right roughly 70% of the time. It may match a different mix than the one on your record.
 - Tracks with no match are retried after 30 days.
 
-## Setup
+## Set up your own Crate
 
-1. Repo **Settings → Pages → Source: GitHub Actions**.
-2. Optional, only if the Discogs collection is private: create a token at Discogs **Settings → Developers → Generate new token** and add it as the repository secret `DISCOGS_TOKEN` (**Settings → Secrets and variables → Actions**). A token also doubles the API rate limit.
-3. Optional, to sync your edits and mixes across devices: create a [fine-grained GitHub token](https://github.com/settings/personal-access-tokens/new) limited to this repository with **Contents: read and write**, then paste it in the app under Settings. Without it, edits and mixes stay in the browser you made them in (use Download backup to move them).
+Anyone can run their own free copy for their own Discogs collection. The guide at
+**[numero-bisbis.github.io/Discogs-crate/setup.html](https://numero-bisbis.github.io/Discogs-crate/setup.html)** has a button for each step:
 
-For the Value tab, a `DISCOGS_TOKEN` is strongly recommended: without one Crate only sees the cheapest copy for sale. With one it also gets Discogs' own collection value (minimum / median / maximum) and price suggestions per condition. Discogs only gives price suggestions once the account's [seller settings](https://www.discogs.com/settings/seller) are filled in (nothing has to be listed). Prices come in your Discogs currency; without a token they're in EUR unless you set the repository variable `DISCOGS_CURRENCY`.
+1. **Use this template** to make a copy on GitHub (keep it public; GitHub Pages is free for public repositories).
+2. **Settings → Pages → Source: GitHub Actions**.
+3. **Actions → Sync collection → Run workflow**, type the Discogs username in the box. It is remembered (in `data/collection.json`), so nightly runs and the Refresh button need nothing more. The repository variable `DISCOGS_USERNAME` works too and wins over the remembered name.
+4. The site is at `https://<github-name>.github.io/<repo-name>/`.
 
-To use a different Discogs account, set the repository variable `DISCOGS_USERNAME`.
+A copy starts out holding the original's synced data. It never publishes it: `sync/build.py` publishes an empty Crate with set-up instructions until this repository has synced its own account (`discogs_account` / `synced_for` in `sync/common.py`). The first sync clears the value history, prices, sound profiles and `user/state.json` that came with the copy; release details of records not in the new collection are pruned, and the per-track BPM/key cache is kept so shared records don't need analysing again. Only the original repository falls back to its owner's account.
+
+Optional:
+
+- **Private collection, Value tab, faster syncs**: create a token at Discogs **Settings → Developers → Generate new token** and add it as the repository secret `DISCOGS_TOKEN`. Without one Crate only sees the cheapest copy for sale; with one it also gets Discogs' own collection value (minimum / median / maximum) and price suggestions per condition (once the account's [seller settings](https://www.discogs.com/settings/seller) are filled in; nothing has to be listed). Prices come in the Discogs currency; without a token they're in EUR unless you set the repository variable `DISCOGS_CURRENCY`.
+- **Refresh button and edits on every device**: create a [fine-grained GitHub token](https://github.com/settings/personal-access-tokens/new) limited to the repository with **Contents** and **Actions** set to read and write, then paste it in the app under Settings. Without it, edits and mixes stay in the browser they were made in (use Download backup to move them).
+- **Spotify full tracks**: make your own Spotify developer app; Crate's Settings explains how.
+
+### App updates for copies
+
+`.github/workflows/update-app.yml` runs each night in a copy (never in the original) and takes the latest `site/`, `sync/`, `README.md` and `.gitignore` from [Numero-bisbis/Discogs-crate](https://github.com/Numero-bisbis/Discogs-crate). It never touches `data/` or `user/`; any changes made to the app code itself in the copy are replaced.
+
+- Turn it off with the repository variable `CRATE_AUTO_UPDATE` set to `off`.
+- GitHub doesn't let a workflow's built-in token change workflow files, so `.github/workflows` only updates if the copy has a `CRATE_UPDATE_TOKEN` secret (a fine-grained token with **Contents** and **Workflows** read and write). Without it, the run's summary says when the workflows changed. So keep app changes in `site/` and `sync/` where possible.
 
 ## Running locally
 

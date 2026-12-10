@@ -3,6 +3,11 @@ name: Sync collection
 on:
   # Started on demand by "Refresh from Discogs now" in Crate's Settings (or Run workflow on GitHub).
   workflow_dispatch:
+    inputs:
+      discogs_username:
+        description: "Your Discogs username (only needed the first time; Crate remembers it)"
+        required: false
+        default: ""
   schedule:
     # One quiet run a night as a fallback, so the Value tab still saves a price snapshot every day.
     - cron: "23 3 * * *"
@@ -32,15 +37,32 @@ jobs:
 
       - run: pip install -r sync/requirements.txt
 
-      - name: Pull collection from Discogs
+      # A name typed when running this by hand wins, then the repository variable DISCOGS_USERNAME,
+      # then the account this repository synced last time (see discogs_account in sync/common.py).
+      - name: Which Discogs account
+        id: account
         env:
-          DISCOGS_USERNAME: ${{ vars.DISCOGS_USERNAME || 'Philippemccc' }}
+          DISCOGS_USERNAME: ${{ inputs.discogs_username || vars.DISCOGS_USERNAME }}
+        run: |
+          name=$(cd sync && python -c "from common import discogs_account; print(discogs_account())")
+          echo "username=$name" >> "$GITHUB_OUTPUT"
+          if [ -n "$name" ]; then echo "Syncing the Discogs collection of $name"; exit 0; fi
+          msg="This Crate doesn't know your Discogs username yet. Open Actions > Sync collection > Run workflow, type your Discogs username in the box and press Run workflow."
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+          # The nightly run of a copy that isn't set up yet skips quietly; a run started by hand explains.
+          if [ "${{ github.event_name }}" = "schedule" ]; then echo "::notice::$msg"; else echo "::error::$msg"; exit 1; fi
+
+      - name: Pull collection from Discogs
+        if: steps.account.outputs.username != ''
+        env:
+          DISCOGS_USERNAME: ${{ steps.account.outputs.username }}
           DISCOGS_TOKEN: ${{ secrets.DISCOGS_TOKEN }}
         run: python sync/sync_discogs.py
 
       - name: Price the collection and save today's value
+        if: steps.account.outputs.username != ''
         env:
-          DISCOGS_USERNAME: ${{ vars.DISCOGS_USERNAME || 'Philippemccc' }}
+          DISCOGS_USERNAME: ${{ steps.account.outputs.username }}
           DISCOGS_TOKEN: ${{ secrets.DISCOGS_TOKEN }}
           DISCOGS_CURRENCY: ${{ vars.DISCOGS_CURRENCY }}
           VALUE_MINUTES: "8"
@@ -49,27 +71,31 @@ jobs:
         run: python sync/value.py
 
       - name: Find BPM and key
+        if: steps.account.outputs.username != ''
         env:
           ENRICH_MINUTES: "25"
         run: python sync/enrich.py
 
       - name: Keep the sound models between runs
+        if: steps.account.outputs.username != ''
         uses: actions/cache@v4
         with:
           path: .models
           key: essentia-models-v2
 
       - name: Profile how tracks sound
+        if: steps.account.outputs.username != ''
         env:
           PROFILE_MINUTES: "25"
           TF_CPP_MIN_LOG_LEVEL: "2"
         run: python sync/profile.py
 
       - name: Save synced data to the repo
+        if: steps.account.outputs.username != ''
         run: |
           git config user.name "crate-sync"
           git config user.email "crate-sync@users.noreply.github.com"
-          git add data
+          git add -A data user
           if git diff --cached --quiet; then
             echo "No collection changes"
           else
