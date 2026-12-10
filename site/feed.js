@@ -52,6 +52,76 @@
     wire();
   }
 
+  // ---------- the vinyl's own colour ----------
+  // Discogs keeps a pressing's colour in the format's free text ("Orange Translucent", "Blue / White Marble",
+  // "Transparent Orange & Black Dust"). The disc that slides out wears it; plain black when nothing says otherwise.
+  const COLOURS = [
+    [/crystal clear|clear|transparent(?! \w)/, 'clear'], [/milky/, '#f1efe8'], [/glow in the dark/, '#c9f5b4'],
+    [/ruby|burgundy|maroon|oxblood/, '#9b1b30'], [/red/, '#d62c2c'], [/coral|salmon|peach/, '#ff7f66'], [/orange|tangerine/, '#ff8a1f'],
+    [/gold/, '#d4a72c'], [/yellow|mustard|lemon/, '#f6d21e'], [/neon green|lime/, '#8ef02c'], [/olive/, '#808a3a'],
+    [/green|emerald|mint|teal/, '#2fa35c'], [/turquoise|aqua|cyan/, '#2cc6c9'], [/navy/, '#1f2f6b'], [/blue|cobalt|sky/, '#2f6fd6'],
+    [/violet|purple|lilac|lavender|magenta/, '#7b4bd6'], [/pink|rose/, '#f27bb5'], [/brown|chocolate|coffee/, '#6b4429'],
+    [/bone|cream|beige|sand/, '#e7dcc3'], [/silver/, '#bfc4cc'], [/grey|gray|smoke/, '#8a8d93'], [/white/, '#f4f4f2'], [/black/, '#111'],
+  ];
+  const discCache = new Map();
+  function discLook(r) {
+    if (discCache.has(r.id)) return discCache.get(r.id);
+    // the edition notes, minus bits about the sleeve, print or labels; a title only counts if it says "… vinyl"
+    const bits = (r.edition || '').toLowerCase().replace(/\[.*?\]/g, ' ').split(/[;,]/).filter((b) => !/sleeve|print|cover|label|stamp|insert|poster|obi|edition|press/.test(b));
+    const tv = /\b([a-z ]+?) (vinyl|wax|lp)\b/i.exec(r.title || '');
+    if (tv) bits.push(tv[1].toLowerCase());
+    let text = bits.join(' / ');
+    const cols = [];
+    let clear = false;
+    // read left to right so "blue / white marble" keeps blue first
+    const found = [];
+    for (const [re, c] of COLOURS) {
+      const g = new RegExp(re.source, 'g');
+      let m;
+      while ((m = g.exec(text))) { found.push([m.index, c]); text = text.slice(0, m.index) + ' '.repeat(m[0].length) + text.slice(m.index + m[0].length); g.lastIndex = m.index + m[0].length; }
+    }
+    found.sort((a, b) => a[0] - b[0]).forEach(([, c]) => { if (c === 'clear') clear = true; else if (!cols.includes(c)) cols.push(c); });
+    const src = bits.join(' ');
+    const look = {
+      cols, clear,
+      see: clear || /translucent|transparent|see.?through/.test(src),
+      marble: /marble|swirl|galaxy|vortex/.test(src), splatter: /splatter|splash|dust|speck|starburst/.test(src), dust: /dust|speck/.test(src),
+      rainbow: /rainbow|multi.?colou?r/.test(src),
+    };
+    look.css = discCss(look);
+    discCache.set(r.id, look);
+    return look;
+  }
+  const hexA = (h, a) => { const n = parseInt(h.slice(1).padEnd(6, h.slice(1)), 16); return `rgb(${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255} / ${a})`; };
+  function discCss(L) {
+    const grooves = 'repeating-radial-gradient(circle, rgb(0 0 0 / .16) 0 1px, transparent 1px 3px)';
+    if (!L.cols.length && !L.clear && !L.rainbow) return '';
+    if (L.rainbow) return `${grooves}, conic-gradient(#ff5a5a, #ffb13b, #f6e13a, #4fd66b, #3ba6ff, #8a5bff, #ff5aa8, #ff5a5a)`;
+    const a = L.see ? 0.55 : 1;
+    const base = L.cols[0] ? hexA(L.cols[0], a) : 'rgb(255 255 255 / .16)';
+    const second = L.cols[1] || (L.cols[0] ? null : null);
+    let layers = [grooves];
+    if (L.splatter) {
+      // flecks of the other colours (or black dust) thrown over the base
+      const fl = (L.cols.slice(1).length ? L.cols.slice(1) : ['#111']).map((c) => hexA(c, 0.9));
+      const spots = [[22, 30, 5], [70, 24, 4], [36, 72, 6], [78, 64, 4], [55, 44, 3], [16, 58, 3], [62, 84, 4], [44, 14, 3], [86, 44, 3], [30, 46, 2.5]];
+      // dust is fine specks, splatter is blobs
+      const dust = L.dust ? spots.concat(spots.map(([x, y]) => [100 - y, x, 0])).map(([x, y], n) => [x, y, 0.7 + (n % 3) * 0.35]) : spots;
+      layers = layers.concat(dust.map(([x, y, s], n) => `radial-gradient(circle at ${x}% ${y}%, ${fl[n % fl.length]} 0 ${s}%, transparent ${s + 0.6}%)`));
+    }
+    if (L.marble && (second || L.cols[0])) {
+      const c2 = hexA(second || '#ffffff', L.see ? 0.5 : 0.85);
+      layers.push(`radial-gradient(ellipse 60% 30% at 30% 35%, ${c2}, transparent 70%)`,
+        `radial-gradient(ellipse 40% 55% at 72% 62%, ${c2}, transparent 70%)`,
+        `conic-gradient(from 40deg at 45% 55%, transparent 0 15%, ${c2} 22%, transparent 32% 58%, ${c2} 66%, transparent 76%)`);
+    } else if (second && !L.splatter) {
+      // two colours, no pattern named: a split, like a half-and-half pressing
+      layers.push(`linear-gradient(115deg, transparent 50%, ${hexA(second, a)} 50%)`);
+    }
+    layers.push(base);
+    return layers.join(', ');
+  }
+
   const tracksOf = (r) => r.tracks.map((t) => APP.track(t.k) || t);
   // the track a record opens on: the first one with a tempo and something to play, like a pulled record in Dig
   function firstTrack(r) {
@@ -62,9 +132,11 @@
   function card(r, n) {
     const u = APP.cover(r);
     const segs = r.tracks.map(() => '<i><b></b></i>').join('');
+    const L = discLook(r);
+    const disc = L.css ? ` style="background:${L.css}"` : '';
     return `<section class="fd-card" data-i="${n}">
       <div class="fd-segs">${segs}</div>
-      <div class="fd-art"><div class="fd-disc"><i></i></div>
+      <div class="fd-art"><div class="fd-disc${L.see ? ' see' : ''}${L.css ? ' tint' : ''}"${disc}><i></i></div>
         <div class="fd-cover">${u ? `<img alt="" loading="lazy" decoding="async" draggable="false" src="${esc(u)}">` : `<span class="fd-noimg">${esc(r.title)}</span>`}</div>
         <div class="fd-heart">${HEART}</div></div>
       <div class="fd-cap"></div>
