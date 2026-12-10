@@ -1,0 +1,89 @@
+/* Feed (feed.js): one record per screen, scrolled like a reels feed, its tracks as story segments.
+   Same black stage and glass capsules as Crate, Dig and konsta.css. */
+.feed { z-index: 29; overflow: hidden; }
+.feed .cf-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 4; }
+@media (max-width: 480px) { .feed .cf-bar .vswitch { margin-left: auto; } }
+
+/* the cover, blown up and blurred behind everything; two layers crossfade as you scroll */
+.fd-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.fd-bg img { position: absolute; inset: -12%; width: 124%; height: 124%; object-fit: cover; filter: blur(42px) saturate(1.5); opacity: 0; transition: opacity .45s; }
+.fd-bg img.on { opacity: .5; }
+.fd-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(0 0 0 / .45), rgb(0 0 0 / .1) 30%, rgb(0 0 0 / .25) 60%, rgb(0 0 0 / .8)); }
+
+.fd-scroll { position: relative; z-index: 1; flex: 1; height: 100%; overflow-y: scroll; overscroll-behavior: contain; scroll-snap-type: y mandatory;
+  -webkit-overflow-scrolling: touch; scrollbar-width: none; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.fd-scroll::-webkit-scrollbar { display: none; }
+
+.fd-card { --fd-c: min(100vw - 64px, 50vh - 24px, 440px); position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  padding: calc(env(safe-area-inset-top) + 66px) 16px calc(max(16px, env(safe-area-inset-bottom)) + 20px); box-sizing: border-box; }
+
+/* story segments: one per track */
+.fd-segs { position: absolute; top: calc(max(8px, env(safe-area-inset-top)) + 50px); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
+  display: flex; gap: 3px; }
+.fd-segs i { flex: 1; height: 2.5px; border-radius: 2px; background: rgb(255 255 255 / .28); overflow: hidden; }
+.fd-segs b { display: block; height: 100%; background: #fff; transform: scaleX(0); transform-origin: 0 50%; }
+.fd-segs i.done b { transform: scaleX(1) !important; }
+
+/* the sleeve, with the record sliding out of it while a track plays */
+.fd-art { position: relative; width: var(--fd-c); height: var(--fd-c); flex: none; }
+.fd-cover { position: absolute; inset: 0; border-radius: 6px; overflow: hidden; background: #2c2c2e; z-index: 1;
+  box-shadow: 0 24px 60px rgb(0 0 0 / .55), inset 0 0 0 .5px rgb(255 255 255 / .12); transition: transform .5s cubic-bezier(.2, .8, .25, 1); }
+.fd-cover img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; -webkit-user-drag: none; }
+.fd-noimg { display: grid; place-items: center; height: 100%; padding: 20px; text-align: center; font-size: 20px; font-weight: 600; color: rgb(255 255 255 / .7); }
+.fd-disc { position: absolute; inset: 3%; border-radius: 50%; z-index: 0; transition: transform .5s cubic-bezier(.2, .8, .25, 1);
+  background: repeating-radial-gradient(circle, #111 0 1.5px, #1b1b1b 1.5px 3px); box-shadow: 0 10px 30px rgb(0 0 0 / .5); }
+.fd-disc i { position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle, #000 0 1.6%, #a5a6ff 1.7% 16%, transparent 16.2%), conic-gradient(from 20deg, transparent 0 40%, rgb(255 255 255 / .09) 46%, transparent 52% 90%, rgb(255 255 255 / .06) 95%, transparent); }
+.fd-card.playing .fd-disc { transform: translateX(24%); }
+.fd-card.playing .fd-cover { transform: translateX(-9%); }
+.fd-card.playing .fd-disc i { animation: fd-spin 1.8s linear infinite; }
+.feed.held .fd-disc i { animation-play-state: paused; }
+@keyframes fd-spin { to { transform: rotate(360deg); } }
+
+/* the double-tap heart */
+.fd-heart { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none; opacity: 0; }
+.fd-heart svg { width: 34%; height: 34%; fill: #fff; filter: drop-shadow(0 6px 20px rgb(0 0 0 / .45)); }
+.fd-heart.pop { animation: fd-pop .9s cubic-bezier(.2, .8, .25, 1) forwards; }
+@keyframes fd-pop { 0% { opacity: 0; transform: scale(.3); } 18% { opacity: 1; transform: scale(1.12); } 32% { transform: scale(.95); } 70% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.05) translateY(-12%); } }
+
+/* caption: who, the track playing, and its tempo, key, style and year */
+.fd-cap { width: min(100%, 520px); padding-right: 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; text-shadow: 0 1px 8px rgb(0 0 0 / .4); }
+.fd-who { display: flex; flex-direction: column; min-width: 0; cursor: pointer; align-self: flex-start; max-width: 100%; }
+.fd-who b, .fd-who span, .fd-track { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fd-who b { font-size: 18px; } .fd-who span { font-size: 15px; color: rgb(255 255 255 / .75); }
+.fd-track { font-size: 15px; font-weight: 600; }
+.fd-track em { font-style: normal; color: #a5a6ff; font-variant-numeric: tabular-nums; }
+.fd-src { font-size: 12px; font-weight: 400; color: rgb(255 255 255 / .5); }
+.fd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fd-chip { font-size: 13px; padding: 4px 10px; border-radius: 999px; color: rgb(255 255 255 / .85); text-shadow: none;
+  background: rgb(255 255 255 / .14); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .18); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.fd-chip b { color: #fff; font-variant-numeric: tabular-nums; }
+
+/* the action rail down the right, like a reel's */
+.fd-rail { position: absolute; z-index: 3; right: max(8px, env(safe-area-inset-right)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 18px);
+  display: flex; flex-direction: column; gap: 12px; }
+.fd-rail button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 56px; padding: 0; min-height: 0; background: none; color: #fff; }
+.fd-rail svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 2px 6px rgb(0 0 0 / .45)); }
+.fd-rail small { font-size: 11px; font-weight: 600; text-shadow: 0 1px 4px rgb(0 0 0 / .5); }
+.fd-keep.on svg { fill: #ff3b5c; stroke: #ff3b5c; }
+.fd-sound.on { color: #a5a6ff; }
+.fd-badge { position: absolute; top: -4px; right: 6px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px;
+  background: #ff3b5c; color: #fff; font: 700 11px/18px system-ui, sans-serif; font-style: normal; text-align: center; }
+
+/* sound starts with a tap (phones won't play before one) */
+.fd-unmute { position: absolute; z-index: 3; left: 50%; top: calc(max(8px, env(safe-area-inset-top)) + 70px); transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px 8px 12px; border-radius: 999px; color: #fff; font-weight: 600; font-size: 14px;
+  background: rgb(50 50 52 / .62); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .15), 0 8px 30px rgb(0 0 0 / .35);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6); }
+.fd-unmute svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+
+/* over the feed the player is not needed: the feed plays its own previews */
+body.feed-on .player { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 8px); }
+
+/* a phone on its side: cover on the left, caption beside it */
+@media (orientation: landscape) and (max-height: 500px) {
+  .fd-card { --fd-c: min(62vh, 40vw); flex-direction: row; gap: 28px; padding-top: calc(env(safe-area-inset-top) + 56px); padding-bottom: 12px; }
+  .fd-segs { top: 48px; }
+  .fd-cap { width: min(40vw, 380px); }
+}
