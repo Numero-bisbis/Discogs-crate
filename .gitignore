@@ -3,4 +3,5 @@ __pycache__/
 *.tmp
 .venv/
 .models/
+site/user/
 site/value.json

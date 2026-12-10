@@ -1379,7 +1379,7 @@
           <div class="cover">${r.cover && !/spacer\.gif/.test(r.cover) ? `<img loading="lazy" src="${esc(r.cover)}" alt="">` : '<div class="nocover"></div>'}</div>
           <div class="meta"><b>${esc(r.title)}</b><span>${esc(r.artist)}</span><small>${esc([r.labels[0]?.name, r.labels[0]?.catno, r.year].filter(Boolean).join(' · '))}</small></div>
         </button>`).join('')
-      : `<p class="empty">${DATA.releases.length ? 'No records match these filters.' : 'No records yet. The first sync fills this in.'}</p>`;
+      : `<p class="empty">${DATA.releases.length ? 'No records match these filters.' : setupMessage()}</p>`;
     $$('#record-grid .card').forEach((c) => (c.onclick = () => openRecord(DATA.releases.find((r) => String(r.iid || r.id) === c.dataset.id))));
   }
 
@@ -2398,6 +2398,16 @@
     navigator.clipboard?.writeText(lines.join('\n')).then(() => toast('Copied'), () => toast('Copy failed'));
   }
 
+  // A new copy of Crate (made from the setup guide) says what's left to do until its first sync lands.
+  function setupMessage() {
+    const repo = guessRepo();
+    const run = repo ? `https://github.com/${repo}/actions/workflows/sync.yml` : '';
+    const link = (txt) => run ? `<a href="${run}" target="_blank" rel="noopener">${txt}</a>` : `<b>${txt}</b>`;
+    if (DATA.setup === 'account') return `Almost there: this Crate doesn't know your Discogs collection yet. Open ${link('Sync collection')} on GitHub, press <b>Run workflow</b>, type your Discogs username in the box and press the green <b>Run workflow</b>. <a href="setup.html">Setup guide</a>`;
+    if (DATA.setup === 'syncing') return `Your collection${DATA.username ? ` (${esc(DATA.username)})` : ''} is being pulled from Discogs. The first time takes up to an hour; this page fills in by itself when it's done. ${run ? `You can follow it on ${link('GitHub')}.` : ''}`;
+    return 'No records yet. The first sync fills this in.';
+  }
+
   // ----- Settings -----
   function renderSettings() {
     const n = Object.keys(user.overrides).length;
@@ -2433,7 +2443,10 @@
         <li>Under <b>Permissions</b> set <b>Contents</b> to <b>Read and write</b> (for edits and mixes) and <b>Actions</b> to <b>Read and write</b> (for the refresh button). Generate it and paste it below.</li></ol>
         <label class="f"><span>Repository</span><input id="gh-repo" value="${esc(settings.ghRepo || guessRepo())}" placeholder="owner/repo"></label>
         <label class="f"><span>Token</span><input id="gh-token" type="password" value="${esc(settings.ghToken)}" placeholder="github_pat_…"></label>
-        <div class="row"><button id="gh-save">Save and sync now</button><span id="gh-status" class="sub"></span></div></section>`;
+        <div class="row"><button id="gh-save">Save and sync now</button><span id="gh-status" class="sub"></span></div></section>
+      <section class="card-s"><h2>Share Crate with a friend</h2>
+        <p>Friends can have their own free Crate for their Discogs collection, with every feature. It runs on their own GitHub account, shows only their records, and picks up app updates each night. Send them the setup guide:</p>
+        <div class="row"><a class="button" href="setup.html" target="_blank" rel="noopener">Open the setup guide</a></div></section>`;
     $('#pitch').onchange = (e) => { settings.pitchRange = +e.target.value; store.set('settings', settings); };
     if ($('#sp-in')) $('#sp-in').onclick = () => {
       settings.spClient = $('#sp-client').value.trim();
@@ -2758,6 +2771,18 @@
     remoteLoad(false).catch(() => {});
     if (RF.run && Date.now() - RF.run.at < 2 * 3600e3) pollRefresh();
     else if (RF.run) store.set('refreshRun', null);
+    if (DATA.setup) waitForFirstSync();
+  }
+  // A new copy's first sync is published as a new data.json: check each minute and load it when it lands.
+  function waitForFirstSync() {
+    const t = setInterval(async () => {
+      try {
+        const fresh = await (await fetch(`data.json?t=${Date.now()}`, { cache: 'no-store' })).json();
+        if (fresh.setup === DATA.setup && !(fresh.releases || []).length) return;
+        clearInterval(t);
+        location.reload();
+      } catch {}
+    }, 60e3);
   }
   boot();
 })();

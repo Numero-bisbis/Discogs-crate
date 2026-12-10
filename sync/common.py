@@ -11,6 +11,44 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 USER_AGENT = "DiscogsCrate/1.0 +https://github.com/Numero-bisbis/discogs-crate"
 
+# The original Crate. Copies made from it (GitHub "Use this template") never fall back to its owner's account.
+UPSTREAM = "Numero-bisbis/Discogs-crate"
+UPSTREAM_ACCOUNT = "Philippemccc"
+
+
+def _same(a, b):
+    return (a or "").strip().lower() == (b or "").strip().lower()
+
+
+def discogs_account():
+    """Which Discogs account this copy of Crate is for, or "" when nobody has said yet.
+
+    1. DISCOGS_USERNAME (the repository variable, or the name typed when running Sync collection by hand).
+    2. The account this same repository synced last time (remembered in data/collection.json).
+    3. In the original repository only: its owner's account.
+    Run outside GitHub Actions (no GITHUB_REPOSITORY), whatever was synced last is used.
+    """
+    name = os.environ.get("DISCOGS_USERNAME", "").strip()
+    if name:
+        return name
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    synced = load_json(DATA / "collection.json", {}) or {}
+    if synced.get("username") and (not repo or _same(synced.get("repo"), repo)):
+        return synced["username"]
+    if _same(repo, UPSTREAM):
+        return UPSTREAM_ACCOUNT
+    return ""
+
+
+def synced_for(account):
+    """True when data/ holds this repository's own sync of this account (not data that came along with a copy)."""
+    synced = load_json(DATA / "collection.json", {}) or {}
+    if not account or not _same(synced.get("username"), account):
+        return False
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    return not repo or _same(synced.get("repo"), repo) or (_same(repo, UPSTREAM) and not synced.get("repo"))
+
+
 _session = requests.Session()
 _session.headers["User-Agent"] = USER_AGENT
 _last_call = {}

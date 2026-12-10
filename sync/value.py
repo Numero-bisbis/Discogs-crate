@@ -19,10 +19,10 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 
-from common import DATA, ROOT, http_get, load_json, save_json
+from common import DATA, ROOT, discogs_account, http_get, load_json, save_json
 
 API = "https://api.discogs.com"
-USERNAME = os.environ.get("DISCOGS_USERNAME", "Philippemccc")
+USERNAME = discogs_account()
 TOKEN = os.environ.get("DISCOGS_TOKEN", "").strip()
 CURRENCY = (os.environ.get("DISCOGS_CURRENCY") or "EUR").strip().upper()
 INTERVAL = 1.1 if TOKEN else 2.5

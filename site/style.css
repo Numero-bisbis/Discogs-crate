@@ -172,6 +172,7 @@ main { overflow-x: clip; padding: 16px max(20px, env(safe-area-inset-right)) 80p
 .meta small { color: var(--faint); font-size: 12px; margin-top: 1px; }
 .empty { color: var(--muted); padding: 40px 0; text-align: center; }
 .empty p { max-width: 460px; margin: 0 auto; }
+#record-grid > .empty { grid-column: 1 / -1; }
 
 /* ---------- tables, as grouped lists ---------- */
 .table-wrap { overflow-x: auto; background: var(--panel); border-radius: 10px; -webkit-overflow-scrolling: touch; }

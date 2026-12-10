@@ -5,13 +5,14 @@ for records not seen before. The collection list itself is re-read every run so 
 additions, removals, folder moves and ratings stay current.
 """
 import os
+import shutil
 import sys
 import time
 
-from common import DATA, http_get, load_json, save_json
+from common import DATA, ROOT, discogs_account, http_get, load_json, save_json, synced_for
 
 API = "https://api.discogs.com"
-USERNAME = os.environ.get("DISCOGS_USERNAME", "Philippemccc")
+USERNAME = discogs_account()
 TOKEN = os.environ.get("DISCOGS_TOKEN", "").strip()
 # Discogs allows 60 req/min with a token and 25 without.
 INTERVAL = 1.1 if TOKEN else 2.5
@@ -73,11 +74,31 @@ def fetch_fields():
         return {}
 
 
+def forget_previous_owner():
+    """A copy made from someone else's Crate starts out holding their synced data. Before the first sync
+    for this repository, drop what is personal to them: their value history and prices, saved edits and
+    mixes, and sound profiles. Release details of records not in the new collection are pruned below.
+    The BPM/key cache (audio.json) is kept: it is per track, not per person, and saves re-analysing
+    records the two collections share."""
+    if synced_for(USERNAME) or not (DATA / "collection.json").exists():
+        return
+    print(f"First sync of {USERNAME} in this repository: clearing data that came with the copy")
+    for d in (DATA / "value", DATA / "profiles", ROOT / "user"):
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def main():
+    if not USERNAME:
+        sys.exit(
+            "This Crate doesn't know your Discogs username yet. Run Sync collection again from the Actions "
+            "tab and type your Discogs username in the box, or add the repository variable DISCOGS_USERNAME "
+            "(Settings > Secrets and variables > Actions > Variables)."
+        )
+    forget_previous_owner()
     items = fetch_collection()
     folders = fetch_folders()
     fields = fetch_fields()
-    save_json(DATA / "collection.json", {"username": USERNAME, "folders": folders, "fields": fields, "items": items})
+    save_json(DATA / "collection.json", {"username": USERNAME, "repo": os.environ.get("GITHUB_REPOSITORY") or None, "folders": folders, "fields": fields, "items": items})
 
     rel_dir = DATA / "releases"
     rel_dir.mkdir(parents=True, exist_ok=True)
