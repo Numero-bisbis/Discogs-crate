@@ -38,7 +38,7 @@
     root.className = 'crate feed';
     root.hidden = true;
     root.innerHTML = `<div class="fd-bg"><img alt="" aria-hidden="true"><img alt="" aria-hidden="true"></div>
-      <div class="cf-bar"><button class="cf-close" aria-label="Close">${X_SVG}</button><span class="cf-count"></span>${APP.viewSwitch()}</div>
+      <div class="cf-bar"><button class="cf-close" aria-label="Close">${X_SVG}</button>${APP.orderBtn()}<span class="cf-count"></span>${APP.viewSwitch()}</div>
       <div class="fd-scroll" aria-label="Records, swipe up for the next one"></div>
       <div class="fd-rail">
         <button class="fd-keep" aria-label="Keep">${HEART}<small>Keep</small></button>
@@ -163,6 +163,7 @@
     if (!list.length) { toast('Nothing to scroll through. Clear a filter or the search.'); APP.modeChanged(); return; }
     root.hidden = false;
     document.body.classList.add('crate-on', 'feed-on');
+    FD.tickI = -1;
     if (list !== FD.list) {
       const was = FD.list[FD.i];
       FD.list = list;
@@ -193,7 +194,8 @@
     if (i === FD.i) return;
     FD.i = i;
     const r = FD.list[i];
-    $('.cf-count', root).textContent = `${i + 1} of ${FD.list.length}`;
+    $('.cf-count', root).textContent = APP.count(i, FD.list);
+    APP.section(root, r);
     backdrop(APP.cover(r));
     // the neighbours fetch their covers ahead of time, so a flick never lands on a blank square
     for (const j of [i - 1, i + 1, i + 2]) { const im = cardAt(j) && $('img', cardAt(j)); if (im) im.loading = 'eager'; }
@@ -315,7 +317,15 @@
   // ---------- touch ----------
   function wire() {
     let st = 0;
-    scroller.addEventListener('scroll', () => { clearTimeout(st); st = setTimeout(settle, 90); }, { passive: true });
+    FD.touchT = 0;
+    for (const ev of ['touchstart', 'touchmove', 'pointerdown', 'wheel', 'keydown']) (ev === 'keydown' ? document : scroller).addEventListener(ev, () => (FD.touchT = performance.now()), { passive: true });
+    scroller.addEventListener('scroll', () => {
+      clearTimeout(st); st = setTimeout(settle, 90);
+      const j = Math.round(scroller.scrollTop / (scroller.clientHeight || 1));
+      if (FD.tickI == null || FD.tickI < 0) FD.tickI = j;
+      // only when your finger moved it: a story running on to the next record stays quiet
+      else if (j !== FD.tickI) { if (performance.now() - FD.touchT < 1500) APP.tick(FD.list, FD.tickI, j); FD.tickI = j; }
+    }, { passive: true });
     if ('onscrollend' in window) scroller.addEventListener('scrollend', settle);
     // taps on a card: left of the cover goes back a track, the rest goes forward; two quick taps keep it;
     // holding pauses, like a story

@@ -1383,6 +1383,75 @@
     $$('#record-grid .card').forEach((c) => (c.onclick = () => openRecord(DATA.releases.find((r) => String(r.iid || r.id) === c.dataset.id))));
   }
 
+  // ---------- the order you dig in: Crate, Dig and Feed can run through the records their own way ----------
+  // "As in the list" keeps the Records/Tracks sort. The others group the records the way you'd file a real crate,
+  // and the group you're in (a year, a letter, a genre) shows in a small label while you flick.
+  const DIG_ORDERS = [['list', 'As in the list', 'List'], ['yearAsc', 'Year, oldest first', 'Oldest'], ['year', 'Year, newest first', 'Newest'],
+    ['artist', 'Artist A–Z', 'Artist'], ['title', 'Title A–Z', 'Title'], ['genre', 'Genre, then style', 'Genre']];
+  let digOrder = store.get('digOrder', 'list');
+  if (!DIG_ORDERS.some(([v]) => v === digOrder)) digOrder = 'list';
+  const by = (a, b) => String(a || '').localeCompare(String(b || ''), undefined, { sensitivity: 'base', numeric: true });
+  const letter = (s) => { const c = norm(s).replace(/^the\s+/, '').replace(/[^a-z0-9]/g, '')[0] || '#'; return /[a-z]/.test(c) ? c.toUpperCase() : '#'; };
+  const artistKey = (r) => norm(r.artist).replace(/^the\s+/, '');
+  function digSection(r) {
+    if (!r || digOrder === 'list') return '';
+    if (digOrder === 'year' || digOrder === 'yearAsc') return r.year ? String(r.year) : 'No year';
+    if (digOrder === 'artist') return letter(r.artist);
+    if (digOrder === 'title') return letter(r.title);
+    return [r.genres[0] || 'No genre', r.styles[0]].filter(Boolean).join(' · ');
+  }
+  const DIG_SORT = {
+    yearAsc: (a, b) => (a.year || 9999) - (b.year || 9999) || by(artistKey(a), artistKey(b)) || by(a.title, b.title),
+    year: (a, b) => (b.year || 0) - (a.year || 0) || by(artistKey(a), artistKey(b)) || by(a.title, b.title),
+    artist: (a, b) => by(artistKey(a), artistKey(b)) || (a.year || 0) - (b.year || 0) || by(a.title, b.title),
+    title: (a, b) => by(norm(a.title).replace(/^the\s+/, ''), norm(b.title).replace(/^the\s+/, '')) || by(artistKey(a), artistKey(b)),
+    genre: (a, b) => (!a.genres[0] - !b.genres[0]) || by(a.genres[0], b.genres[0]) || (!a.styles[0] - !b.styles[0]) || by(a.styles[0], b.styles[0]) || by(artistKey(a), artistKey(b)) || (a.year || 0) - (b.year || 0),
+  };
+  const DL = { src: null, order: '', out: [] };
+  function digList() {
+    const src = view === 'tracks' ? trackRecs : recordList;
+    if (digOrder === 'list') return src;
+    if (DL.src !== src || DL.order !== digOrder) Object.assign(DL, { src, order: digOrder, out: [...src].sort(DIG_SORT[digOrder]) });
+    return DL.out;
+  }
+  // "Electronic · House  ·  12 of 410": the group you're in, and where you are in the crate
+  function digCount(i, list) { const sec = digSection(list[i]); return `${sec ? sec + '  ·  ' : ''}${i + 1} of ${list.length}`; }
+  // The group label that sits under the bar, also on a phone where the count is hidden. It pops when you cross into a new group.
+  function digSec(root, r) {
+    let el = root.querySelector(':scope > .dig-sec');
+    if (!el) { el = document.createElement('div'); el.className = 'dig-sec'; el.setAttribute('aria-live', 'polite'); root.appendChild(el); }
+    const t = digSection(r);
+    el.hidden = !t;
+    if (el.textContent !== t) { el.textContent = t; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+  }
+  // One tick per record that goes past; the first record of a new group clacks a little deeper
+  function digTick(list, from, to) {
+    if (!window.CrateTick || from === to || from < 0 || !list[from] || !list[to]) return;
+    window.CrateTick.tick(digOrder !== 'list' && digSection(list[from]) !== digSection(list[to]));
+  }
+  const ORDER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h7M4 18h4M17 5v14m0 0-3-3m3 3 3-3"/></svg>';
+  const orderBtn = () => `<button type="button" class="dig-order" aria-haspopup="listbox" title="The order you flick through the records in">${ORDER_SVG}<span>${DIG_ORDERS.find(([v]) => v === digOrder)[2]}</span></button>`;
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.dig-order');
+    if (!b) return;
+    const sel = document.createElement('select');
+    sel.innerHTML = DIG_ORDERS.map(([v, n]) => `<option value="${v}"${v === digOrder ? ' selected' : ''}>${n}</option>`).join('');
+    sel._ddName = 'Dig in this order';
+    sel._ddPaint = () => {};
+    sel.onchange = () => setDigOrder(sel.value);
+    openMenu(sel, b);
+  });
+  function setDigOrder(o) {
+    digOrder = o;
+    store.set('digOrder', o);
+    const label = DIG_ORDERS.find(([v]) => v === o)[2];
+    $$('.dig-order span').forEach((s) => (s.textContent = label));
+    // each open mode re-orders and stays on the record you were looking at
+    if (!$('#crate').hidden) crateReorder();
+    if (window.CrateDig) window.CrateDig.refresh();
+    if (window.CrateFeed) window.CrateFeed.refresh();
+  }
+
   // ---------- Crate mode: flick through the covers of the records shown in Records ----------
   // Our own physics instead of native scrolling: a small pool of covers is moved with transforms only,
   // a flick carries on with momentum and settles on the nearest record.
@@ -1393,7 +1462,7 @@
   function openCrate() {
     if (!$('#crate').hidden) return;
     // Records flicks through the records in view; Tracks through the records the listed tracks are on.
-    crateList = view === 'tracks' ? trackRecs : recordList;
+    crateList = digList();
     if (!crateList.length) { toast('Nothing to flick through. Clear a filter or the search.'); syncSwitches(); return; }
     const el = $('#crate');
     el.hidden = false;
@@ -1405,7 +1474,7 @@
     }
     CF.slots.forEach((c) => { c.dataset.i = ''; c.firstChild.removeAttribute('src'); });
     CF.pos = CF.target = Math.min(Math.round(CF.pos), crateList.length - 1);
-    CF.shown = -1;
+    CF.shown = -1; CF.tickI = -1;
     CF.W = CF.slots[0].offsetWidth;
     crateRender();
     syncSwitches();
@@ -1416,6 +1485,14 @@
     document.body.classList.remove('crate-on');
     cancelAnimationFrame(CF.raf); CF.raf = 0;
     syncSwitches();
+  }
+  function crateReorder() {
+    const was = crateList[Math.round(CF.pos)];
+    crateList = digList();
+    const i = Math.max(0, crateList.indexOf(was));
+    CF.pos = CF.target = i; CF.shown = -1; CF.tickI = i;
+    CF.slots.forEach((c) => { c.dataset.i = ''; });
+    crateRender();
   }
   function crateGo(i) {
     CF.target = Math.max(0, Math.min(crateList.length - 1, i));
@@ -1453,11 +1530,13 @@
       c.style.opacity = a > HALF - 1 ? Math.max(0, HALF - a) : 1;
     });
     const i = Math.max(0, Math.min(n - 1, Math.round(CF.pos)));
+    if (i !== CF.tickI) { digTick(crateList, CF.tickI, i); CF.tickI = i; }
     if (i !== CF.shown) {
       CF.shown = i;
       const r = crateList[i];
       $('#crate .cf-info').innerHTML = `<b>${esc(r.title)}</b><span>${esc(r.artist)}</span><small>${esc([r.labels[0]?.name, r.labels[0]?.catno, r.year].filter(Boolean).join(' · '))}</small>`;
-      $('#crate .cf-count').textContent = `${i + 1} of ${n}`;
+      $('#crate .cf-count').textContent = digCount(i, crateList);
+      digSec($('#crate'), r);
     }
   }
   // Tap the record in front and it turns round like a sleeve in your hands: the back shows its tracks.
@@ -1580,6 +1659,8 @@
     $('.cf-flip', el).addEventListener('click', (e) => { if (e.target === e.currentTarget) flipClose(); });
     $('.cf-close', el).onclick = () => (FL.open ? flipClose() : closeCrate());
     $('.cf-grid', el).outerHTML = viewSwitch();
+    $('.cf-close', el).insertAdjacentHTML('afterend', orderBtn());
+    $('.cf-open', el).innerHTML = 'Open<span class="cf-rec"> record</span>'; // just "Open" on a phone, where the order button needs the room
     $('.cf-open', el).onclick = () => openRecord(crateList[Math.round(CF.pos)]);
     document.addEventListener('keydown', (e) => {
       if (el.hidden || $('#drawer').classList.contains('open')) return;
@@ -2409,6 +2490,20 @@
   }
 
   // ----- Settings -----
+  // Settings › Flicking: the click and the tap in the digging modes, and what this phone can do
+  function feelCard() {
+    const T = window.CrateTick;
+    if (!T) return '';
+    const f = T.feel(), sup = T.support();
+    const how = sup === 'vibrate' ? 'This phone vibrates a little for each record.'
+      : sup === 'ios' ? "iPhones don't let websites vibrate, so Crate borrows the tap iOS 18 and later give a switch when it flips. It comes while your finger moves and in the glide right after you let go; a long glide may finish without taps. It needs System Haptics on (Settings › Sounds & Haptics) and does nothing on iPad."
+      : "This device can't vibrate from a web page, so you'll only hear the click.";
+    return `<section class="card-s"><h2>Flicking</h2>
+        <p>In Crate, Dig and Feed every record that goes past gives a soft click, like an old iPod's click wheel, and a light tap. ${how} The click follows the ring/silent switch, like the keyboard clicks.</p>
+        <label class="gr"><span class="gl">Click sound</span><span class="switch"><input type="checkbox" data-feel="sound"${f.sound ? ' checked' : ''}><span></span></span></label>
+        <label class="gr"><span class="gl">Vibration</span><span class="switch"><input type="checkbox" data-feel="haptic"${f.haptic ? ' checked' : ''}><span></span></span></label>
+        <div class="row"><button id="feel-try">Try it</button></div></section>`;
+  }
   function renderSettings() {
     const n = Object.keys(user.overrides).length;
     const withBpm = TRACKS.filter((t) => eff(t).bpm).length, withKey = TRACKS.filter((t) => eff(t).cam).length;
@@ -2424,6 +2519,7 @@
         <p>Without a Discogs token Crate only sees the cheapest copy for sale. For Discogs' own minimum, median and maximum and prices by condition: generate a token at Discogs <b>Settings › Developers</b>, add it to this repository as the secret <code>DISCOGS_TOKEN</code> (<b>Settings › Secrets and variables › Actions</b>), and fill in your <a href="https://www.discogs.com/settings/seller" target="_blank" rel="noopener">seller settings</a> on Discogs once (you don't have to sell anything; Discogs only gives price suggestions to accounts that have them). Prices come in your Discogs currency; set the repository variable <code>DISCOGS_CURRENCY</code> (e.g. USD) to change the one used without a token.</p></section>
       <section class="card-s"><h2>Mixing</h2>
         <label class="f"><span>Turntable pitch range</span><select id="pitch">${[8, 16, 50].map((v) => `<option${settings.pitchRange === v ? ' selected' : ''} value="${v}">±${v}%</option>`).join('')}</select></label></section>
+      ${feelCard()}
       <section class="card-s" id="sp-card"><h2>Full tracks with Spotify <small>(optional, Premium)</small></h2>
         ${SP.token ? `<p>Connected. Each track has a Spotify button (the round wave icon) that plays the whole song, and mixes have <b>Play the mix on Spotify</b>. ${canSdk ? 'On this computer it plays right here in Crate.' : 'On a phone it plays through your Spotify app, controlled from Crate: open the Spotify app once first.'}</p>
         <div class="row"><button id="sp-out">Disconnect</button><button id="sp-forget">Search again for tracks not found</button></div>`
@@ -2448,6 +2544,8 @@
         <p>Friends can have their own free Crate for their Discogs collection, with every feature. It runs on their own GitHub account, shows only their records, and picks up app updates each night. Send them the setup guide:</p>
         <div class="row"><a class="button" href="setup.html" target="_blank" rel="noopener">Open the setup guide</a></div></section>`;
     $('#pitch').onchange = (e) => { settings.pitchRange = +e.target.value; store.set('settings', settings); };
+    $$('#settings [data-feel]').forEach((c) => (c.onchange = () => { window.CrateTick.set(c.dataset.feel, c.checked); if (c.checked) setTimeout(() => window.CrateTick.tick(), 60); }));
+    if ($('#feel-try')) $('#feel-try').onclick = () => { let n = 0; const go = () => { window.CrateTick.tick(n === 4); if (++n < 5) setTimeout(go, 90); }; go(); };
     if ($('#sp-in')) $('#sp-in').onclick = () => {
       settings.spClient = $('#sp-client').value.trim();
       if (!/^[0-9a-f]{32}$/i.test(settings.spClient)) { toast('That doesn\'t look like a Client ID: it is 32 letters and numbers'); return; }
@@ -2741,7 +2839,8 @@
     viewSwitch: (c) => viewSwitch(c), modeChanged: () => syncSwitches(), modeViews: MODE_VIEWS,
     view: () => view, busy: () => $('#drawer').classList.contains('open') || !$('#crate').hidden || !!(window.CrateDig && window.CrateDig.isOpen()) || !!(window.CrateFeed && window.CrateFeed.isOpen()),
     // what the Dig view (dig.js) borrows
-    list: () => (view === 'tracks' ? trackRecs : recordList), setMode: (m) => setMode(m), spOn: () => spOn(),
+    list: () => digList(), orderBtn: () => orderBtn(), count: (i, list) => digCount(i, list), section: (root, r) => digSec(root, r),
+    tick: (list, from, to) => digTick(list, from, to), setMode: (m) => setMode(m), spOn: () => spOn(),
     blend: (keys, name) => blPlay(keys, name), videos: (keys, name) => ybPlay(keys, name), spotify: (keys) => spPlay(keys.filter((k) => byKey.has(k))),
     saveMix: (keys) => { const m = newMix(); m.tracks = keys.filter((k) => byKey.has(k)); saveUser(); if (view === 'mixes') renderMixes(); return m; },
     stopPlayer: () => { if (playing) closePlayer(); },
