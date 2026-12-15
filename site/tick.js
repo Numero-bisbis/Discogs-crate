@@ -56,15 +56,21 @@
   }
 
   // ---------- the tap ----------
-  // Android: the Vibration API. iPhone Safari has no Vibration API; since iOS 18 a switch control
-  // (<input type=checkbox switch>) gives a light tap when it's toggled, and a hidden one is toggled through its label.
-  // iOS only does that while the finger is on the glass or just after (it counts as part of the touch),
-  // so on an iPhone the taps come while you drag and during the glide right after you let go.
+  // Android: the Vibration API, one per record. iPhone Safari has no Vibration API; since iOS 18 a switch control
+  // (<input type=checkbox switch>) gives a light tap when it's toggled. Up to iOS 26.4 a script could toggle a hidden
+  // one, close to a touch. iOS 26.5 closed that: only a real tap that lands on a switch (or on its label) ticks.
+  // A flick is a drag, and a drag never makes a tap, so on 26.5 an iPhone can't feel each record going past.
+  // What still works there: Crate, Dig and Feed are labels with a hidden switch inside (attach), so tapping
+  // a record (to turn it over, open it, skip a track or keep it) taps back.
   const canVibrate = typeof navigator.vibrate === 'function';
   const ios = (() => {
     const i = document.createElement('input');
     return 'switch' in i || /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   })();
+  const iosVer = (() => { const m = navigator.userAgent.match(/Version\/(\d+)\.(\d+)/) || navigator.userAgent.match(/OS (\d+)_(\d+)/); return m ? +m[1] + m[2] / 100 : 0; })();
+  // (Safari 26 says "OS 18_6" whatever the real version, so Version/ comes first; a Home Screen app has only that, so it keeps trying)
+  // 26.5 and later: script taps are ignored, so don't spend them (a beta of iOS 27 reportedly brought them back)
+  const tapOnly = ios && iosVer >= 26.05 && iosVer < 27;
   let lab = null;
   const iosSwitch = () => {
     if (lab || !ios) return lab;
@@ -81,8 +87,27 @@
   };
   function tap(heavy) {
     if (canVibrate) { try { navigator.vibrate(heavy ? [10, 30, 10] : 8); } catch { /* blocked in a frame */ } return; }
+    if (tapOnly) return;
     const l = iosSwitch();
     if (l) l.click();
+  }
+  // Turn an element into a label around a hidden switch: a real tap anywhere on it (not on its buttons) flips the switch,
+  // and the iPhone taps back. Drags and scrolls don't make a click, so they stay as they are.
+  function attach(el) {
+    if (!ios || canVibrate || el.querySelector(':scope > .tick-sw')) return;
+    const i = document.createElement('input');
+    i.type = 'checkbox';
+    i.setAttribute('switch', '');
+    i.className = 'tick-sw';
+    i.tabIndex = -1;
+    i.setAttribute('aria-hidden', 'true');
+    i.addEventListener('click', (e) => e.stopPropagation()); // the switch's own click is nobody else's business
+    el.appendChild(i);
+    if (el._tickWired) return;
+    el._tickWired = true;
+    el.addEventListener('click', (e) => {
+      if (!feel.haptic && !e.target.classList.contains('tick-sw')) e.preventDefault(); // Vibration off: the label doesn't flip the switch
+    });
   }
 
   // ---------- one record went past ----------
@@ -103,7 +128,7 @@
   }
   // What this phone can do, said plainly in Settings
   function support() {
-    return canVibrate ? 'vibrate' : ios ? 'ios' : 'none';
+    return canVibrate ? 'vibrate' : tapOnly ? 'ios-tap' : ios ? 'ios' : 'none';
   }
 
   // (iOS Safari only lets audio start on some of these, so all of them try)
@@ -111,5 +136,5 @@
     if (e.target.closest && e.target.closest('.crate, #settings')) wake();
   }, { capture: true, passive: true });
 
-  window.CrateTick = { tick, wake, set, feel: () => ({ ...feel }), support };
+  window.CrateTick = { tick, wake, set, feel: () => ({ ...feel }), support, attach };
 })();

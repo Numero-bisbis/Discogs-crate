@@ -39,7 +39,7 @@
     root.hidden = true;
     root.innerHTML = `<div class="fd-bg"><img alt="" aria-hidden="true"><img alt="" aria-hidden="true"></div>
       <div class="cf-bar"><button class="cf-close" aria-label="Close">${X_SVG}</button>${APP.orderBtn()}<span class="cf-count"></span>${APP.viewSwitch()}</div>
-      <div class="fd-scroll" aria-label="Records, swipe up for the next one"></div>
+      <label class="fd-scroll" aria-label="Records, swipe up for the next one"></label>
       <div class="fd-rail">
         <button class="fd-keep" aria-label="Keep">${HEART}<small>Keep</small></button>
         <button class="fd-pile" aria-label="Kept records">${PILE}<small>Pile</small><i class="fd-badge" hidden></i></button>
@@ -168,6 +168,7 @@
       const was = FD.list[FD.i];
       FD.list = list;
       scroller.innerHTML = list.map(card).join('');
+      if (window.CrateTick) window.CrateTick.attach(scroller); // taps (next track, keep) give a light tap back, also on iPhone
       FD.i = -1;
       const back = was ? list.indexOf(was) : -1;
       scroller.scrollTop = Math.max(0, back) * scroller.clientHeight;
@@ -195,7 +196,6 @@
     FD.i = i;
     const r = FD.list[i];
     $('.cf-count', root).textContent = APP.count(i, FD.list);
-    APP.section(root, r);
     backdrop(APP.cover(r));
     // the neighbours fetch their covers ahead of time, so a flick never lands on a blank square
     for (const j of [i - 1, i + 1, i + 2]) { const im = cardAt(j) && $('img', cardAt(j)); if (im) im.loading = 'eager'; }

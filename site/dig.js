@@ -44,13 +44,14 @@
     root.className = 'crate dig';
     root.hidden = true;
     root.innerHTML = `<div class="cf-bar"><button class="cf-close" aria-label="Close">${X_SVG}</button>${APP.orderBtn()}<span class="cf-count"></span>${APP.viewSwitch()}</div>
-      <div class="dg-stage" aria-label="Records, swipe up and down to flip through, sideways to pull one out"></div>
+      <label class="dg-stage" aria-label="Records, swipe up and down to flip through, sideways to pull one out"></label>
       <div class="dg-foot"><div class="dg-info"></div><button class="dg-tray"></button></div>
       <div class="dg-sheet" hidden><div class="dg-sheet-in" role="dialog" aria-label="Pulled records"></div></div>`;
     document.body.appendChild(root);
     stage = $('.dg-stage', root);
     stage.innerHTML = Array.from({ length: POOL }, () => `<div class="dg-rec"><div class="dg-edge"><canvas></canvas><i class="dg-dot"></i></div><div class="dg-face"><img alt="" decoding="async" draggable="false"><i class="dg-shade"></i></div></div>`).join('');
     DG.slots = [...stage.children];
+    if (window.CrateTick) window.CrateTick.attach(stage); // a tap on the crate gives a light tap back, also on iPhone
     // each slot keeps handles on its parts and the last values written, so a frame only touches what changed
     DG.slots.forEach((c) => { c._img = $('img', c); c._edge = $('.dg-edge', c); c._cv = $('canvas', c); c._sh = $('.dg-shade', c); c._w = {}; });
     wire();
@@ -245,10 +246,8 @@
     const ts = r.tracks.map((t) => APP.track(t.k)).filter((t) => t && t.bpm);
     const bpms = ts.map((t) => Math.round(t.bpm)), lo = Math.min(...bpms), hi = Math.max(...bpms);
     const keys = [...new Set(ts.map((t) => t.cam).filter(Boolean))].slice(0, 3);
-    const meta = [ts.length ? (lo === hi ? `${lo} BPM` : `${lo}–${hi} BPM`) : '', keys.join(' '), r.year].filter(Boolean).join(' · ');
-    $('.dg-info', root).innerHTML = `<b>${esc(r.title)}</b><span>${esc(r.artist)}</span><small>${esc(meta)}${pulled(r) ? ' · <em>pulled</em>' : ''}</small>`;
+    $('.dg-info', root).innerHTML = `<b>${esc(r.title)}</b><span>${esc(r.artist)}</span><small>${APP.meta(r, [ts.length ? (lo === hi ? `${lo} BPM` : `${lo}–${hi} BPM`) : '', keys.join(' '), r.year])}${pulled(r) ? ' · <em>pulled</em>' : ''}</small>`;
     $('.cf-count', root).textContent = APP.count(DG.shown, DG.list);
-    APP.section(root, r);
   }
 
   // ---------- pulling a record out ----------
