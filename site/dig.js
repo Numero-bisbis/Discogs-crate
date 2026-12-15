@@ -43,7 +43,7 @@
     root.id = 'dig';
     root.className = 'crate dig';
     root.hidden = true;
-    root.innerHTML = `<div class="cf-bar"><button class="cf-close" aria-label="Close">${X_SVG}</button><span class="cf-count"></span>${APP.viewSwitch()}</div>
+    root.innerHTML = `<div class="cf-bar"><button class="cf-close" aria-label="Close">${X_SVG}</button>${APP.orderBtn()}<span class="cf-count"></span>${APP.viewSwitch()}</div>
       <div class="dg-stage" aria-label="Records, swipe up and down to flip through, sideways to pull one out"></div>
       <div class="dg-foot"><div class="dg-info"></div><button class="dg-tray"></button></div>
       <div class="dg-sheet" hidden><div class="dg-sheet-in" role="dialog" aria-label="Pulled records"></div></div>`;
@@ -125,12 +125,14 @@
     if (!root) build();
     const list = APP.list();
     if (!list.length) { toast('Nothing to dig through. Clear a filter or the search.'); APP.modeChanged(); return; }
-    const same = DG.list === list;
+    const same = DG.list === list, was = DG.list[Math.round(DG.pos)];
     pile = store.get('digPile', []); // the Feed view keeps records into the same pile
     DG.list = list;
     root.hidden = false;
     document.body.classList.add('crate-on', 'dig-on');
-    if (!same) DG.pos = DG.target = Math.min(Math.round(DG.pos), list.length - 1);
+    // a new order or filter keeps you on the record you were looking at, if it's still there
+    if (!same) { const j = was ? list.indexOf(was) : -1; DG.pos = DG.target = j >= 0 ? j : Math.min(Math.round(DG.pos), list.length - 1); }
+    DG.tickI = Math.round(DG.pos);
     DG.slots.forEach((c) => { c.dataset.i = ''; });
     DG.shown = -1;
     measure();
@@ -234,6 +236,7 @@
       put(c, 'f', Math.abs(d) >= 1.35 && !(P && P.i === i), (v) => c.classList.toggle('flat', v));
     });
     const i = Math.max(0, Math.min(n - 1, Math.round(DG.pos)));
+    if (i !== DG.tickI) { APP.tick(DG.list, DG.tickI, i); DG.tickI = i; } // a click and a tap for each record that goes past
     if (i !== DG.shown) { DG.shown = i; paintInfo(); }
   }
   function paintInfo() {
@@ -244,7 +247,8 @@
     const keys = [...new Set(ts.map((t) => t.cam).filter(Boolean))].slice(0, 3);
     const meta = [ts.length ? (lo === hi ? `${lo} BPM` : `${lo}–${hi} BPM`) : '', keys.join(' '), r.year].filter(Boolean).join(' · ');
     $('.dg-info', root).innerHTML = `<b>${esc(r.title)}</b><span>${esc(r.artist)}</span><small>${esc(meta)}${pulled(r) ? ' · <em>pulled</em>' : ''}</small>`;
-    $('.cf-count', root).textContent = `${DG.shown + 1} of ${DG.list.length}`;
+    $('.cf-count', root).textContent = APP.count(DG.shown, DG.list);
+    APP.section(root, r);
   }
 
   // ---------- pulling a record out ----------
@@ -489,7 +493,7 @@
   }
 
   // Records or Tracks re-filtered while Dig is up: follow the new list
-  function refresh() { if (isOpen() && APP.list() !== DG.list) { DG.list = []; open(); } }
+  function refresh() { if (isOpen() && APP.list() !== DG.list) open(); }
 
   // the Feed view's Pile button: Dig with the pile sheet up
   function openPile() { if (isOpen()) { paintTray(); openSheet(); } }

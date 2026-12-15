@@ -1002,3 +1002,30 @@ button.vtile:hover { background: var(--panel3); }
 .vlb .vrec ~ .vrec::before { left: 90px; }
 .vlb .vr-v .vchg { font-size: 12px; }
 @media (max-width: 720px) { .vlbs { grid-template-columns: minmax(0, 1fr); } }
+
+/* The order you dig in (Crate, Dig, Feed): a round button next to close, and the group you're in as a pill under the bar */
+.cf-bar .dig-order { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 36px; padding: 0 13px 0 11px; font-size: 13px; }
+.dig-order svg { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 480px) { .cf-bar .dig-order { padding: 0 11px 0 9px; gap: 4px; } .cf-bar { gap: 8px; } }
+@media (max-width: 360px) { .cf-bar .dig-order span { display: none; } }
+.dig-sec { position: absolute; z-index: 6; left: 50%; top: calc(max(8px, env(safe-area-inset-top)) + 50px); transform: translateX(-50%);
+  max-width: calc(100% - 32px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+  padding: 5px 13px; border-radius: 999px; background: rgb(255 255 255 / .16); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  color: #fff; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.dig-sec.pop { animation: dig-sec-pop .32s cubic-bezier(.2, .9, .3, 1.3); }
+@keyframes dig-sec-pop { from { transform: translateX(-50%) scale(.86); opacity: .4; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+.dig-sec[hidden] { display: none; }
+.card-s .gr { padding-left: 0; padding-right: 0; }
+.card-s .gr ~ .gr::before { left: 0; }
+.card-s .gr .switch { margin: 0 0 0 auto; }
+.cf-bar .cf-close { flex: none; }
+@media (max-width: 480px) {
+  /* Crate's bar also carries Open record, so its order button is just the icon there (the pill under the bar names the group) */
+  #crate .dig-order { width: 36px; padding: 0; justify-content: center; }
+  #crate .dig-order span { display: none; }
+  #crate .cf-open { white-space: nowrap; flex: none; }
+}
+@media (max-width: 480px) { #crate .cf-rec { display: none; } }
+.dig .dig-sec { background: rgb(0 0 0 / .62); top: calc(max(8px, env(safe-area-inset-top)) + 46px); }
+/* Feed's caption already names the year and genre, and its top is busy with the story bars */
+.feed .dig-sec { display: none; }
