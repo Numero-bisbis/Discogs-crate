@@ -1415,14 +1415,13 @@
     return DL.out;
   }
   // "Electronic · House  ·  12 of 410": the group you're in, and where you are in the crate
-  function digCount(i, list) { const sec = digSection(list[i]); return `${sec ? sec + '  ·  ' : ''}${i + 1} of ${list.length}`; }
-  // The group label that sits under the bar, also on a phone where the count is hidden. It pops when you cross into a new group.
-  function digSec(root, r) {
-    let el = root.querySelector(':scope > .dig-sec');
-    if (!el) { el = document.createElement('div'); el.className = 'dig-sec'; el.setAttribute('aria-live', 'polite'); root.appendChild(el); }
-    const t = digSection(r);
-    el.hidden = !t;
-    if (el.textContent !== t) { el.textContent = t; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+  function digCount(i, list) { return `${i + 1} of ${list.length}`; }
+  // The group you're in leads the small line under the title, in the accent colour: it's a line that's always there,
+  // so nothing moves or changes size as you flick (in year order the year moves to the front instead of showing twice)
+  function digMeta(r, parts) {
+    const sec = digSection(r);
+    const rest = (digOrder === 'year' || digOrder === 'yearAsc' ? parts.filter((p) => p !== r.year) : parts).filter(Boolean);
+    return (sec ? `<em class="dig-grp">${esc(sec)}</em>${rest.length ? ' · ' : ''}` : '') + esc(rest.join(' · '));
   }
   // One tick per record that goes past; the first record of a new group clacks a little deeper
   function digTick(list, from, to) {
@@ -1471,6 +1470,7 @@
     if (!CF.slots.length) {
       stage.innerHTML = Array.from({ length: SLOTS }, () => '<div class="cf-cover"><img alt="" decoding="async" draggable="false"></div>').join('');
       CF.slots = [...stage.children];
+      if (window.CrateTick) window.CrateTick.attach(stage);
     }
     CF.slots.forEach((c) => { c.dataset.i = ''; c.firstChild.removeAttribute('src'); });
     CF.pos = CF.target = Math.min(Math.round(CF.pos), crateList.length - 1);
@@ -1534,9 +1534,8 @@
     if (i !== CF.shown) {
       CF.shown = i;
       const r = crateList[i];
-      $('#crate .cf-info').innerHTML = `<b>${esc(r.title)}</b><span>${esc(r.artist)}</span><small>${esc([r.labels[0]?.name, r.labels[0]?.catno, r.year].filter(Boolean).join(' · '))}</small>`;
+      $('#crate .cf-info').innerHTML = `<b>${esc(r.title)}</b><span>${esc(r.artist)}</span><small>${digMeta(r, [r.labels[0]?.name, r.labels[0]?.catno, r.year])}</small>`;
       $('#crate .cf-count').textContent = digCount(i, crateList);
-      digSec($('#crate'), r);
     }
   }
   // Tap the record in front and it turns round like a sleeve in your hands: the back shows its tracks.
@@ -2495,14 +2494,14 @@
     const T = window.CrateTick;
     if (!T) return '';
     const f = T.feel(), sup = T.support();
-    const how = sup === 'vibrate' ? 'This phone vibrates a little for each record.'
-      : sup === 'ios' ? "iPhones don't let websites vibrate, so Crate borrows the tap iOS 18 and later give a switch when it flips. It comes while your finger moves and in the glide right after you let go; a long glide may finish without taps. It needs System Haptics on (Settings › Sounds & Haptics) and does nothing on iPad."
+    const how = sup === 'vibrate' ? 'This phone also gives a light vibration for each one.'
+      : sup === 'ios' || sup === 'ios-tap' ? "On iPhone it's less: Safari has no vibration for websites, and since iOS 26.5 Apple only lets a page tap back when you actually tap, not while you swipe. So you feel a light tap when you tap a record (to turn it over, open it, skip a track or keep it), but not for each record flicked past. That needs System Haptics on (Settings › Sounds & Haptics)."
       : "This device can't vibrate from a web page, so you'll only hear the click.";
     return `<section class="card-s"><h2>Flicking</h2>
-        <p>In Crate, Dig and Feed every record that goes past gives a soft click, like an old iPod's click wheel, and a light tap. ${how} The click follows the ring/silent switch, like the keyboard clicks.</p>
+        <p>In Crate, Dig and Feed every record that goes past gives a soft click, like an old iPod's click wheel. ${how} The click follows the ring/silent switch, like the keyboard clicks.</p>
         <label class="gr"><span class="gl">Click sound</span><span class="switch"><input type="checkbox" data-feel="sound"${f.sound ? ' checked' : ''}><span></span></span></label>
         <label class="gr"><span class="gl">Vibration</span><span class="switch"><input type="checkbox" data-feel="haptic"${f.haptic ? ' checked' : ''}><span></span></span></label>
-        <div class="row"><button id="feel-try">Try it</button></div></section>`;
+        <div class="row"><label class="button" id="feel-try">Try it<input type="checkbox" switch class="tick-sw" tabindex="-1" aria-hidden="true"></label></div></section>`;
   }
   function renderSettings() {
     const n = Object.keys(user.overrides).length;
@@ -2545,7 +2544,10 @@
         <div class="row"><a class="button" href="setup.html" target="_blank" rel="noopener">Open the setup guide</a></div></section>`;
     $('#pitch').onchange = (e) => { settings.pitchRange = +e.target.value; store.set('settings', settings); };
     $$('#settings [data-feel]').forEach((c) => (c.onchange = () => { window.CrateTick.set(c.dataset.feel, c.checked); if (c.checked) setTimeout(() => window.CrateTick.tick(), 60); }));
-    if ($('#feel-try')) $('#feel-try').onclick = () => { let n = 0; const go = () => { window.CrateTick.tick(n === 4); if (++n < 5) setTimeout(go, 90); }; go(); };
+    if ($('#feel-try')) $('#feel-try').onclick = (e) => {
+      if (e.target !== e.currentTarget) return; // the hidden switch's own click (it is what taps back on an iPhone)
+      if (!window.CrateTick.feel().haptic) e.preventDefault();
+      let n = 0; const go = () => { window.CrateTick.tick(n === 4); if (++n < 5) setTimeout(go, 90); }; go(); };
     if ($('#sp-in')) $('#sp-in').onclick = () => {
       settings.spClient = $('#sp-client').value.trim();
       if (!/^[0-9a-f]{32}$/i.test(settings.spClient)) { toast('That doesn\'t look like a Client ID: it is 32 letters and numbers'); return; }
@@ -2839,7 +2841,7 @@
     viewSwitch: (c) => viewSwitch(c), modeChanged: () => syncSwitches(), modeViews: MODE_VIEWS,
     view: () => view, busy: () => $('#drawer').classList.contains('open') || !$('#crate').hidden || !!(window.CrateDig && window.CrateDig.isOpen()) || !!(window.CrateFeed && window.CrateFeed.isOpen()),
     // what the Dig view (dig.js) borrows
-    list: () => digList(), orderBtn: () => orderBtn(), count: (i, list) => digCount(i, list), section: (root, r) => digSec(root, r),
+    list: () => digList(), orderBtn: () => orderBtn(), count: (i, list) => digCount(i, list), meta: (r, parts) => digMeta(r, parts),
     tick: (list, from, to) => digTick(list, from, to), setMode: (m) => setMode(m), spOn: () => spOn(),
     blend: (keys, name) => blPlay(keys, name), videos: (keys, name) => ybPlay(keys, name), spotify: (keys) => spPlay(keys.filter((k) => byKey.has(k))),
     saveMix: (keys) => { const m = newMix(); m.tracks = keys.filter((k) => byKey.has(k)); saveUser(); if (view === 'mixes') renderMixes(); return m; },
