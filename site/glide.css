@@ -1,0 +1,39 @@
+/* iOS 26 micro-interactions: toggles squash and spring across, selection pills glide to the tapped option.
+   glide.js adds .glides + a .glide-pill to every segmented control (.tabs, .vswitch, .seg) and .press/.sq to switches.
+   Like iOS itself, these stay on with Reduce Motion (they're small, in-place and show what changed). */
+
+/* ---------- Gliding selection pill ---------- */
+.glides { isolation: isolate; }
+.glides > .glide-pill {
+  position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none;
+  border-radius: 999px; background: var(--thumb);
+  box-shadow: 0 3px 8px rgb(0 0 0 / .12), 0 3px 1px rgb(0 0 0 / .04);
+  transition: transform .5s cubic-bezier(.3, 1.3, .5, 1), width .5s cubic-bezier(.3, 1.3, .5, 1), height .3s ease, opacity .2s;
+  will-change: transform;
+}
+.glides > .glide-pill.off { opacity: 0; }
+.glides > button { position: relative; z-index: 1; transition: scale .18s ease, color .2s; }
+.glides > button:active { opacity: 1; scale: .94; }
+/* the pill paints the selection now, so the buttons themselves stay clear */
+.glides > button.active, .glides > button[aria-pressed="true"], .glides > button[aria-checked="true"], .glides > button[aria-selected="true"],
+.glides > button.active:hover { background: none !important; box-shadow: none !important; }
+
+.cf-bar .vswitch.glides > .glide-pill, .decks .vswitch.glides > .glide-pill { background: rgb(255 255 255 / .28); box-shadow: none; }
+@media (max-width: 720px) {
+  .tabs.glides > .glide-pill { background: var(--fill); box-shadow: none; }
+  .tabs.glides > button:active { scale: .9; }
+}
+
+/* ---------- Toggle: the thumb stretches while pressed, springs across, squashes as it lands ---------- */
+.switch span::after {
+  transition: transform .5s cubic-bezier(.3, 1.45, .45, 1), width .32s cubic-bezier(.3, 1.3, .5, 1) .07s, scale .25s ease, box-shadow .2s;
+}
+.switch.press span::after { width: 48px; scale: 1.1; transition-delay: 0s; box-shadow: 0 3px 10px rgb(0 0 0 / .28); }
+.switch.press input:checked + span::after { transform: translateX(12px); }
+.switch.sq span::after { animation: sw-squash .5s cubic-bezier(.3, 1.2, .5, 1); }
+@keyframes sw-squash {
+  0% { scale: 1.1 1; }
+  35% { scale: 1.2 .8; }
+  65% { scale: .96 1.05; }
+  100% { scale: 1 1; }
+}

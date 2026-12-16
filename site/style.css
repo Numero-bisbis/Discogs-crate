@@ -684,8 +684,8 @@ body.has-player .cf-info { padding-bottom: calc(var(--player-h, 60px) + 24px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* everywhere except Crate mode, which Fly wants animated regardless */
-  :not(.crate, .crate *), :not(.crate, .crate *)::before, :not(.crate, .crate *)::after { animation: none !important; transition: none !important; }
+  /* everywhere except Crate mode, which Fly wants animated regardless, and the toggles and sliding pills (glide.css), which iOS keeps too */
+  :not(.crate, .crate *, .glide-pill, .glides > button, .switch span), :not(.crate, .crate *)::before, :not(.crate, .crate *, .switch span)::after { animation: none !important; transition: none !important; }
 }
 
 /* Landscape phones: the record panel takes the whole screen, like in portrait */
