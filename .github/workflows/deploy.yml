@@ -48,7 +48,7 @@ jobs:
         run: |
           sed -i -E "s#https://numero-bisbis\.github\.io/Discogs-crate/#${{ steps.pages.outputs.base_url }}/#g; s#\"id\": \"/Discogs-crate/\"#\"id\": \"${{ steps.pages.outputs.base_path }}/\"#" site/manifest.webmanifest
       - name: Make browsers fetch the new code
-        run: sed -i -E "s/(app|camelot|beats|listen|decks|value|dig|feed|tick)\.js\"/\1.js?v=$(git rev-parse --short HEAD)\"/g; s/(style|konsta|dig|feed)\.css\"/\1.css?v=$(git rev-parse --short HEAD)\"/g; s/manifest\.webmanifest\"/manifest.webmanifest?v=$(git rev-parse --short HEAD)\"/g" site/index.html site/manifest.webmanifest
+        run: sed -i -E "s/(app|camelot|beats|listen|decks|value|dig|feed|tick|glide)\.js\"/\1.js?v=$(git rev-parse --short HEAD)\"/g; s/(style|konsta|dig|feed|glide)\.css\"/\1.css?v=$(git rev-parse --short HEAD)\"/g; s/manifest\.webmanifest\"/manifest.webmanifest?v=$(git rev-parse --short HEAD)\"/g" site/index.html site/manifest.webmanifest
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
