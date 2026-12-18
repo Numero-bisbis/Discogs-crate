@@ -95,7 +95,10 @@ jobs:
         run: |
           git config user.name "crate-sync"
           git config user.email "crate-sync@users.noreply.github.com"
-          git add -A data user
+          git add -A data
+          # user/ (saved edits and mixes) only exists once someone saves from the app; adding a missing
+          # path makes git stop the whole step, so only add it when it's there or was there before.
+          if [ -e user ] || [ -n "$(git ls-files user)" ]; then git add -A user; fi
           if git diff --cached --quiet; then
             echo "No collection changes"
           else
