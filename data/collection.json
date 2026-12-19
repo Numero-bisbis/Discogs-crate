@@ -5238,14 +5238,6 @@
       "id": 1610,
       "name": "Polydor",
       "resource_url": "https://api.discogs.com/labels/1610"
-     },
-     {
-      "catno": "6557358",
-      "entity_type": "1",
-      "entity_type_name": "Label",
-      "id": 1610,
-      "name": "Polydor",
-      "resource_url": "https://api.discogs.com/labels/1610"
      }
     ],
     "master_id": 3628979,
@@ -5254,7 +5246,8 @@
     "styles": [
      "Dance-pop",
      "House",
-     "UK Garage"
+     "UK Garage",
+     "Breakbeat"
     ],
     "thumb": "https://i.discogs.com/ENwEJbO6CQlGM8wqQejBDm4gn69Lw5PDWqvnabqS72I/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTMyMDM2/NDIwLTE3MjkzMzM2/OTQtODY2OS5qcGVn.jpeg",
     "title": "3am (La La La)",
@@ -29821,5 +29814,6 @@
    "rating": 0
   }
  ],
+ "repo": "Numero-bisbis/Discogs-crate",
  "username": "Philippemccc"
 }
