@@ -15722,7 +15722,8 @@
       "descriptions": [
        "LP",
        "Album",
-       "Reissue"
+       "Reissue",
+       "Stereo"
       ],
       "name": "Vinyl",
       "qty": "1",
